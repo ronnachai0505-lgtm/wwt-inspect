@@ -1,0 +1,372 @@
+(() => {
+const C = window.APP_CONFIG, B = window.Backend;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+const S = { lang: ls.get("lang") || "th", theme: ls.get("theme") || "auto", user: null, authView: "login", f: {}, err: "", busy: false, tab: "check", areas: [], areaId: "WWT", reports: null, loadErr: false, loadedAt: 0, gps: null, stream: null, W: null,
+  F: { text: "", date: "", code: "all", bad: false, page: 1 }, lb: null, sheet: null, pending: 0, adm: { users: null, err: "" }, ed: null, us: null };
+const tt = () => T[S.lang], t = k => tt()[k] || T.th[k] || k;
+const LOCALE = { th: "th-TH", my: "my-MM", zh: "zh-CN" };
+const p2 = n => String(n).padStart(2, "0");
+const fmtD = ts => { const d = new Date(ts); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
+const fmtT = ts => { const d = new Date(ts); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const fmtDT = ts => `${fmtD(ts)} ${fmtT(ts)}`;
+const ago = ts => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); if (m < 60) return `${m} ${t("minU")}`; const h = Math.floor(m / 60); if (h < 48) return `${h} ${t("hrU")}`; return `${Math.floor(h / 24)} ${t("dayU")}`; };
+const ic = (n, c) => window.icon(n, c);
+const L = o => (o && (o[S.lang] || o.th || o.my || o.zh)) || "";
+const isAdmin = () => S.user && S.user.role === "admin";
+
+// ---------- ธีม (iOS) ----------
+function themeNow() { if (S.theme === "light" || S.theme === "dark") return S.theme; const h = new Date().getHours(); return h >= 6 && h < 18 ? "light" : "dark"; }
+function applyTheme() {
+  const th = themeNow(); document.documentElement.dataset.theme = th;
+  let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); } m.content = th === "dark" ? "#000000" : "#F2F2F7";
+}
+setInterval(applyTheme, 60000);
+
+// ---------- พื้นที่ ----------
+const activeAreas = () => S.areas.filter(a => a.active !== false);
+const areaById = id => S.areas.find(a => a.id === id) || (id === "WWT" ? window.WWT_AREA : null);
+const curArea = () => areaById(S.areaId) || activeAreas()[0] || window.WWT_AREA;
+const visItems = a => a.items.filter(i => !i.hidden);
+const photoItems = a => a.items.filter(i => i.p);
+const isBadV = (it, v) => v && v !== it.v[0];
+const badItems = r => { const a = areaById(r.area || "WWT"); return a ? a.items.filter(i => isBadV(i, r.a[i.k])) : []; };
+const optLabel = (it, v) => { const i = it.v.indexOf(v); return L(it.l[i < 0 ? 0 : i]); };
+const repsOfArea = () => (S.reports || []).filter(r => (r.area || "WWT") === curArea().id);
+
+function shiftNow() {
+  const n = new Date(), h = n.getHours(), s = new Date(n); s.setMinutes(0, 0, 0);
+  if (h >= 18) s.setHours(18); else if (h >= 6) s.setHours(6); else { s.setDate(s.getDate() - 1); s.setHours(18); }
+  return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 6 && h < 18) ? "morning" : "night" };
+}
+
+// ---------- GPS / เครือข่าย ----------
+let wid = null;
+function startGPS() {
+  if (!navigator.geolocation || wid != null) return;
+  try { wid = navigator.geolocation.watchPosition(p => { S.gps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), ts: Date.now() }; paintChips(); }, () => { S.gps = null; paintChips(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); } catch (e) { wid = -1; }
+}
+function chipsHTML() {
+  const g = S.gps, gc = g ? (g.acc <= C.GPS_MAX_ACCURACY_M ? "ok" : "warn") : "warn", gt = g ? `±${g.acc} m` : (wid == null || wid === -1 ? t("gpsNo") : t("gpsWait"));
+  return `<span class="chip ${gc}">${ic("map-pin")}${esc(gt)}</span>` + (navigator.onLine ? `<span class="chip ok">${t("online")}</span>` : `<span class="chip bad">${ic("wifi-off")}${t("offline")}</span>`) + (S.pending ? `<span class="chip warn">${t("pending")} ${S.pending}</span>` : "");
+}
+function paintChips() { document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
+
+// ---------- โหลดข้อมูล ----------
+const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet" }[c]) : t("eServer"));
+async function loadAreas() {
+  try { S.areas = (await B.areas()).map(x => x.id === "WWT" ? { ...clean(window.WWT_AREA), ref: x.ref || window.WWT_AREA.ref, target: x.target || 2 } : x); ls.set("areasCache", JSON.stringify(S.areas)); } catch (e) { if (e.code === "auth") return forceLogout(); try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (x) { S.areas = []; } }
+  if (!S.areas.length) S.areas = [window.WWT_AREA];
+  if (!activeAreas().some(a => a.id === S.areaId)) S.areaId = (activeAreas()[0] || window.WWT_AREA).id;
+}
+async function load(force) {
+  if (!S.user || (!force && S.reports && Date.now() - S.loadedAt < 45000)) return;
+  try { S.reports = await B.summary(); S.loadErr = false; S.loadedAt = Date.now(); } catch (e) { if (e.code === "auth") return forceLogout(); S.loadErr = true; }
+  S.pending = await B.pending(); if (!S.W) render();
+}
+function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+async function afterLogin() { S.tab = "check"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
+async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
+
+// ---------- วาดหน้า ----------
+function render() {
+  document.documentElement.lang = S.lang; applyTheme();
+  const root = $("app");
+  if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
+  if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
+  const view = S.tab === "check" ? homeHTML() : S.tab === "photos" ? photosHTML() : S.tab === "dash" ? dashHTML() : adminHTML();
+  const tabs = [["check", "clipboard-check", "tabCheck"], ["photos", "images", "tabPhotos"], ["dash", "layout-dashboard", "tabDash"]]; if (isAdmin()) tabs.push(["admin", "settings", "tabAdmin"]);
+  root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
+  <main class="view">${view}</main>
+  <nav class="tabbar">${tabs.map(([k, i, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
+  ${sheetHTML()}${S.lb ? lightboxHTML() : ""}`;
+  if (S.tab === "photos") hydrateThumbs(); if (S.lb) hydrateLightbox();
+}
+function sheetHTML() {
+  if (!S.sheet) return "";
+  const sh = S.sheet, bg = c => `<div class="sheet-bg" data-act="sheetclose"><div class="sheet" data-stop>${c}</div></div>`;
+  if (sh === "lang") return bg(LANGS.map(l => `<button class="lang ${l.id === S.lang ? "sel" : ""}" data-act="setlang" data-v="${l.id}">${l.name}${l.id === S.lang ? ic("check") : ""}</button>`).join(""));
+  if (sh === "profile" && S.user) return bg(`<div class="pro"><div class="avatar big">${esc(S.user.name.charAt(0).toUpperCase())}</div><div><b>${esc(S.user.name)}</b><small>${esc(S.user.code)} · ${esc(t(S.user.role === "admin" ? "roleAdmin" : "roleStaff"))}</small></div></div>
+    <div class="lbl">${esc(t("themeT"))}</div><div class="segc">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([k, l]) => `<button class="${S.theme === k ? "on" : ""}" data-act="settheme" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>
+    <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div>
+    <button class="cta bad" data-act="logout">${ic("x")}${esc(t("logout"))}</button>`);
+  if (sh === "user" && S.us) { const u = S.us; return bg(`<div class="pro"><div class="avatar big">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))} · ${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</small></div></div>
+    <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
+    ${u.role === "admin" ? `<button data-act="uset" data-r="staff">${esc(t("makeStaff"))}</button>` : `<button data-act="uset" data-r="admin">${esc(t("makeAdmin"))}</button>`}</div>
+    <div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
+  if (sh === "adduser") return bg(`<h3>${esc(t("addUser"))}</h3>${field("f.code", t("code"), "text", t("codePh"))}${field("f.name", t("fullName"), "text")}${field("f.pwd", t("pwd"), "password")}${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="sheetclose">${esc(t("cancel"))}</button><button class="cta" data-act="newuser">${esc(t("save"))}</button></div>`);
+  return "";
+}
+const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="off" autocapitalize="off">`;
+
+// ---------- ล็อกอิน / สมัคร ----------
+function authHTML() {
+  const sv = S.authView, demo = B.mode === "demo";
+  const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div></div>`;
+  if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
+  const su = sv === "signup";
+  return `${head}<div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
+  <div class="card">${field("f.code", t("code"), "text", t("codePh"))}${su ? field("f.name", t("fullName"), "text") : ""}
+  <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
+  ${su ? `<label class="lbl">${esc(t("pwd2"))}</label><input class="inp" type="password" data-bind="f.pwd2" value="${esc(S.f.pwd2 || "")}" autocomplete="new-password">${field("f.adminCode", t("adminCode"), "password")}` : ""}
+  ${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}
+  <button class="cta" data-act="${su ? "dosignup" : "dologin"}" ${S.busy ? "disabled" : ""}>${esc(S.busy ? t("wait") : su ? t("signup") : t("login"))}</button></div>
+  <button class="link" data-act="authview" data-v="${su ? "login" : "signup"}">${esc(su ? t("haveAcc") : t("noAcc"))}</button>
+  ${demo ? `<div class="demo">${esc(t("demo"))}<br><b>${esc(t("demoAcc"))}</b>: ${B.hints.map(h => `<span class="mono">${esc(h[0])} / ${esc(h[1])}</span>`).join(" · ")}<br><small>${esc(t("adminCode"))}: <span class="mono">${esc(B.adminCode)}</span></small></div>` : ""}</div>`;
+}
+function getPath(o, p) { return p.split(".").reduce((a, k) => a == null ? a : a[k], o); }
+function setPath(o, p, v) { const ks = p.split("."), last = ks.pop(); const tgt = ks.reduce((a, k) => a[k], o); tgt[last] = v; }
+
+// ---------- หน้าหลัก ----------
+function ring(n, total) { const r = 34, c = 2 * Math.PI * r, f = Math.min(1, n / total); return `<svg class="ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="${r}" class="rb"/><circle cx="40" cy="40" r="${r}" class="rf" style="stroke-dasharray:${(c * f).toFixed(1)} ${c.toFixed(1)}"/><text x="40" y="46" text-anchor="middle">${n}/${total}</text></svg>`; }
+function areaBar() { const A = activeAreas(); if (A.length < 2) return ""; return `<div class="fchips areas">${A.map(a => `<button class="fchip ${a.id === S.areaId ? "on" : ""}" data-act="area" data-v="${esc(a.id)}">${esc(L(a.name))}</button>`).join("")}</div>`; }
+function homeHTML() {
+  const sh = shiftNow(), a = curArea(), R = repsOfArea(), mine = R.filter(r => r.ts >= sh.start && r.ts < sh.end), last = R[0], tg = a.target || C.TARGET_PER_SHIFT;
+  return `<section class="hero"><div class="hero-l"><div class="eyebrow">${esc(t("shift"))}${esc(t(sh.id))} · ${fmtT(sh.start)}–${fmtT(sh.end)}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("shiftDone"))}</div><div class="chips">${chipsHTML()}</div></div>${ring(mine.length, tg)}</section>
+  <section class="card"><label class="lbl">${ic("map-pin")}${esc(t("chooseArea"))}</label><div class="arealist">${activeAreas().map(x => `<button class="area ${x.id === a.id ? "sel" : ""}" data-act="area" data-v="${esc(x.id)}">${ic("waves")}<div><b>${esc(L(x.name))}</b><small>${visItems(x).length} · ${photoItems(x).filter(i => !i.hidden).length} ${ic("camera", "s")}</small></div>${x.id === a.id ? ic("circle-check", "ok") : ""}</button>`).join("")}</div>
+    <button class="cta" data-act="start">${esc(t("start"))}${ic("arrow-right")}</button></section>
+  <section class="card slim"><div class="kv"><span>${ic("clock")}${esc(t("lastRep"))}</span><b>${last ? `${fmtDT(last.ts)} · ${ago(last.ts)} ${esc(t("ago"))}` : esc(t("none"))}</b></div></section>
+  ${B.mode === "demo" ? `<div class="demo">${esc(t("demo"))} <button data-act="reset">${esc(t("reset"))}</button></div>` : ""}`;
+}
+
+// ---------- แดชบอร์ด ----------
+function dashHTML() {
+  const a = curArea(), R = repsOfArea(), now = Date.now(), r7 = R.filter(r => r.ts >= now - 7 * 864e5), sh = shiftNow(), mine = R.filter(r => r.ts >= sh.start && r.ts < sh.end), tg = a.target || C.TARGET_PER_SHIFT, pit = photoItems(a);
+  const bad7 = r7.filter(r => badItems(r).length), full7 = r7.length ? Math.round(100 * r7.filter(r => pit.every(i => r.tid && r.tid[i.p])).length / r7.length) : 0;
+  const last = R[0], lastAge = last ? (now - last.ts) / 36e5 : 99, lcls = lastAge < 8 ? "ok" : lastAge < 14 ? "warn" : "bad";
+  const kp = (ico, label, val, sub, cls) => `<div class="kpi ${cls || ""}"><div class="kh">${ic(ico)}<span>${esc(label)}</span></div><div class="kv2">${val}</div><div class="ks">${sub || ""}</div></div>`;
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push(d.getTime()); }
+  const perDay = tg * 2, cnt = days.map(s => R.filter(r => r.ts >= s && r.ts < s + 864e5).length), wk = new Intl.DateTimeFormat(LOCALE[S.lang], { weekday: "short" });
+  const bars = days.map((s, i) => { const h = Math.min(100, cnt[i] / perDay * 100), c = cnt[i] >= perDay ? "ok" : cnt[i] >= perDay - 1 ? "warn" : "bad"; return `<div class="bar"><div class="bv">${cnt[i]}</div><div class="bt"><div class="bf ${c}" style="height:${h}%"></div></div><div class="bl">${esc(wk.format(new Date(s)))}<small>${fmtD(s)}</small></div></div>`; }).join("");
+  const tiles = visItems(a).map(it => { const v = last && last.a[it.k], bad = isBadV(it, v); return `<div class="tile ${!last ? "" : bad ? "bad" : "ok"}">${ic(it.ic || "circle-check")}<b>${esc(L(it.t))}</b><span>${!last ? "–" : esc(optLabel(it, v))}</span></div>`; }).join("");
+  const ev = []; r7.forEach(r => badItems(r).forEach(it => ev.push({ r, it }))); ev.sort((x, y) => y.r.ts - x.r.ts);
+  const evHTML = ev.length ? ev.slice(0, 6).map(({ r, it }) => `<button class="ev" data-act="evphoto" data-id="${esc(r.id)}" data-k="${esc(it.k)}"><span class="dot bad"></span><div><b>${esc(L(it.t))}</b> · ${esc(optLabel(it, r.a[it.k]))}<small>${fmtDT(r.ts)} · ${esc(r.emp.split(" ").slice(1).join(" "))}</small></div>${ic("chevron-right")}</button>`).join("") : `<div class="empty">${ic("circle-check", "big ok")}<span>${esc(t("noAlerts"))}</span></div>`;
+  const fl = r7.filter(r => r.flags && r.flags.length).slice(0, 4);
+  return `<h2 class="vt">${esc(t("dashTitle"))}</h2>${areaBar()}${S.loadErr ? errBox() : ""}
+  <div class="kpis">${kp("clipboard-check", t("kReports"), `${mine.length}<small>/${tg}</small>`, `${esc(t("shift"))}${esc(t(sh.id))}`, mine.length >= tg ? "ok" : "")}
+  ${kp("triangle-alert", t("kBad"), String(bad7.length), `${ev.length} ${esc(t("problems"))}`, bad7.length ? "bad" : "ok")}
+  ${kp("clock", t("kLast"), last ? ago(last.ts) : "–", last ? fmtDT(last.ts) : "", lcls)}
+  ${kp("camera", t("kPhoto"), `${full7}<small>%</small>`, `${r7.length} ${esc(t("kReports"))}`, full7 === 100 ? "ok" : "warn")}</div>
+  <section class="card"><h3>${esc(t("plant"))}</h3><div class="tiles">${tiles}</div></section>
+  <section class="card"><h3>${esc(t("last7"))}</h3><div class="bars">${bars}</div></section>
+  <section class="card"><h3>${esc(t("alerts"))}</h3>${evHTML}</section>
+  ${fl.length ? `<section class="card"><h3>${esc(t("flagsT"))}</h3>${fl.map(r => `<div class="flag">${ic("triangle-alert")}<div><b>${fmtDT(r.ts)}</b> · ${esc(r.emp.split(" ")[0])}<small>${esc(r.flags.join(" · "))}</small></div></div>`).join("")}</section>` : ""}`;
+}
+const errBox = () => `<div class="errbox">${esc(t("loadErr"))}<button data-act="reload">${esc(t("retry"))}</button></div>`;
+
+// ---------- รูปภาพ ----------
+function filtered() {
+  const F = S.F, q = F.text.trim().toLowerCase();
+  return repsOfArea().filter(r => {
+    if (F.bad && !badItems(r).length) return false;
+    if (F.date) { const d = new Date(r.ts); if (`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` !== F.date) return false; }
+    if (F.code !== "all" && !(r.tid && r.tid[F.code])) return false;
+    if (q) { const a = curArea(), hay = [r.emp, fmtDT(r.ts), fmtD(r.ts), ...a.items.map(i => Object.values(i.t).join(" ")), ...badItems(r).map(() => "bad")].join(" ").toLowerCase(); if (!q.split(/\s+/).every(w => hay.includes(w))) return false; }
+    return true;
+  });
+}
+function photosHTML() {
+  const F = S.F, a = curArea(), list = filtered(), per = F.code === "all" ? 8 : 24, shown = list.slice(0, per * F.page), pit = photoItems(a);
+  const chips = [["all", t("all")], ...pit.map(i => [i.p, L(i.t)])].map(([k, l]) => `<button class="fchip ${F.code === k ? "on" : ""}" data-act="fcode" data-v="${esc(k)}">${esc(l)}</button>`).join("");
+  let body = "";
+  if (!S.reports && !S.loadErr) body = `<div class="empty">${esc(t("loading"))}</div>`;
+  else if (S.loadErr && !S.reports) body = errBox();
+  else if (!shown.length) body = `<div class="empty">${ic("image-off", "big")}<span>${esc(t("noData"))}</span></div>`;
+  else if (F.code === "all") body = shown.map(r => { const nb = badItems(r).length; return `<article class="rep"><div class="rh"><div><b>${fmtDT(r.ts)}</b><small>${esc(r.emp)}</small></div><span class="badge ${nb ? "bad" : "ok"}">${nb ? `${nb} ${esc(t("problems"))}` : esc(t("ok"))}</span></div>
+    <div class="strip">${pit.map(it => `<button class="th ${isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(it.p)}">${r.tid && r.tid[it.p] ? `<img data-ref="${esc(r.tid[it.p])}" alt="">` : ic("image-off")}<i>${esc(L(it.t))}</i></button>`).join("")}</div></article>`; }).join("");
+  else { const it = pit.find(i => i.p === F.code); body = `<div class="grid">${shown.map(r => `<button class="th sq ${it && isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(F.code)}"><img data-ref="${esc(r.tid[F.code])}" alt=""><i>${fmtDT(r.ts)}</i></button>`).join("")}</div>`; }
+  return `<h2 class="vt">${esc(t("photosTitle"))}</h2>${areaBar()}
+  <div class="searchbar">${ic("search")}<input id="q" type="search" placeholder="${esc(t("searchPh"))}" value="${esc(F.text)}" data-act="ftext"><label class="datebtn">${ic("calendar")}<input id="dt" type="date" value="${esc(F.date)}" data-act="fdate"></label></div>
+  <div class="fchips">${chips}</div>
+  <label class="toggle"><input type="checkbox" data-act="fbad" ${F.bad ? "checked" : ""}><span class="sw"></span>${esc(t("onlyBad"))}<em>${list.length}</em></label>
+  ${body}${shown.length < list.length ? `<button class="more" data-act="more">+</button>` : ""}`;
+}
+async function hydrateThumbs() {
+  const els = [...document.querySelectorAll("img[data-ref]")], refs = [...new Set(els.map(e => e.dataset.ref))];
+  try { const m = await B.imgs(refs, "t"); els.forEach(e => { if (m[e.dataset.ref]) { e.src = m[e.dataset.ref]; e.classList.add("in"); } }); } catch (e) {}
+}
+function lbList() { const a = curArea(), pit = photoItems(a), out = []; filtered().forEach(r => { (S.F.code === "all" ? pit : pit.filter(i => i.p === S.F.code)).forEach(it => { if (r.tid && r.tid[it.p]) out.push({ r, it }); }); }); return out; }
+function lightboxHTML() {
+  const Ls = lbList(), i = Math.max(0, Ls.findIndex(x => x.r.id === S.lb.id && x.it.p === S.lb.p)); if (!Ls.length) return ""; S.lb.i = i;
+  const { r, it } = Ls[i], bad = isBadV(it, r.a[it.k]);
+  return `<div class="lb" data-act="lbclose"><div class="lbc" data-stop><button class="x" data-act="lbclose">${ic("x")}</button><div class="lbimg"><img id="lbimg" alt=""><div class="spin" id="lbspin"></div></div>
+    <div class="lbm"><span class="badge ${bad ? "bad" : "ok"}">${esc(optLabel(it, r.a[it.k]))}</span><b>${esc(L(it.t))}</b><div>${fmtDT(r.ts)} · ${esc(r.emp)}</div>${r.dist != null ? `<small>${ic("map-pin", "s")}${esc(t("dist"))} ${r.dist} m</small>` : ""}${r.flags && r.flags.length ? `<small class="fl">${esc(r.flags.join(" · "))}</small>` : ""}</div>
+    <div class="lbn"><button data-act="lbprev" ${i === 0 ? "disabled" : ""}>${ic("chevron-left")}</button><span>${i + 1} / ${Ls.length}</span><button data-act="lbnext" ${i === Ls.length - 1 ? "disabled" : ""}>${ic("chevron-right")}</button></div></div></div>`;
+}
+async function hydrateLightbox() { const it = lbList()[S.lb.i]; if (!it || !$("lbimg")) return; const ref = it.r.fid[it.it.p] || it.r.tid[it.it.p]; try { const m = await B.imgs([ref], "f"); if (S.lb && $("lbimg")) { $("lbimg").src = m[ref] || ""; const s = $("lbspin"); if (s) s.remove(); } } catch (e) {} }
+function lbMove(d) { const Ls = lbList(), n = S.lb.i + d; if (n < 0 || n >= Ls.length) return; S.lb = { id: Ls[n].r.id, p: Ls[n].it.p, i: n }; render(); }
+
+// ---------- แอดมิน ----------
+function adminHTML() {
+  const U = S.adm.users, pend = (U || []).filter(u => u.status === "pending"), rest = (U || []).filter(u => u.status !== "pending");
+  const urow = u => `<button class="urow" data-act="user" data-code="${esc(u.code)}"><span class="avatar">${esc(u.name.charAt(0).toUpperCase())}</span><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))}</small></div><span class="badge ${u.status === "active" ? "ok" : u.status === "pending" ? "warn" : "bad"}">${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</span></button>`;
+  return `<h2 class="vt">${esc(t("tabAdmin"))}</h2>${S.adm.err ? `<div class="errbox">${esc(S.adm.err)}<button data-act="admreload">${esc(t("retry"))}</button></div>` : ""}
+  ${pend.length ? `<section class="card"><h3>${esc(t("pendingT"))} (${pend.length})</h3>${pend.map(u => `<div class="urow2"><div><b>${esc(u.name)}</b><small>${esc(u.code)}</small></div><button class="pill ok" data-act="quick" data-code="${esc(u.code)}" data-s="active">${esc(t("approve"))}</button><button class="pill bad" data-act="quick" data-code="${esc(u.code)}" data-s="disabled">${esc(t("reject"))}</button></div>`).join("")}</section>` : ""}
+  <section class="card"><div class="sech"><h3>${esc(t("usersT"))}</h3><button class="pill" data-act="addusersheet">${ic("user")}${esc(t("addUser"))}</button></div>${U ? (rest.length ? rest.map(urow).join("") : `<div class="empty">${esc(t("noUsers"))}</div>`) : `<div class="empty">${esc(t("loading"))}</div>`}</section>
+  <section class="card"><div class="sech"><h3>${esc(t("areasT"))}</h3><button class="pill" data-act="newarea">${ic("waves")}${esc(t("addArea"))}</button></div>${S.areas.map(a => `<button class="urow" data-act="editarea" data-id="${esc(a.id)}"><span class="qi sm">${ic("waves")}</span><div><b>${esc(L(a.name))}</b><small>${visItems(a).length} · ${a.builtin ? esc(t("locked")) : (a.active === false ? esc(t("off")) : esc(t("on")))}</small></div>${ic("chevron-right")}</button>`).join("")}</section>
+  ${S.ed ? areaEditorHTML() : ""}`;
+}
+function areaEditorHTML() {
+  const e = S.ed, locked = e.builtin, ref = e.ref && e.ref.lat != null;
+  const names = [["th", "nm"], ["my", "nmMy"], ["zh", "nmZh"]];
+  return `<div class="sheet-bg"><div class="sheet tall" data-stop><h3>${esc(e.isNew ? t("addArea") : t("editArea"))}</h3>
+  ${locked ? `<p class="hint">${ic("circle-alert", "s")}${esc(t("locked"))}</p>` : names.map(([l, k]) => `<label class="lbl">${esc(t(k))}</label><input class="inp" data-bind="ed.name.${l}" value="${esc(e.name[l] || "")}">`).join("")}
+  <label class="lbl">${esc(t("targetPer"))}</label><input class="inp" type="number" min="1" max="12" data-bind="ed.target" value="${esc(e.target || 2)}">
+  <div class="refrow"><span>${ic("map-pin", "s")} ${ref ? `${esc(t("refSet"))}: ${e.ref.lat}, ${e.ref.lng}` : esc(t("refNone"))}</span><button class="pill" data-act="edref">${esc(t("useGps"))}</button></div>
+  <h3 style="margin-top:14px">${esc(t("itemsT"))}</h3>
+  ${e.items.map((it, i) => `<div class="itm ${it.hidden ? "off" : ""}"><div class="ith">${ic(it.ic || "circle-check")}<b>${esc(L(it.t) || "…")}</b>${locked ? "" : `<button class="pill" data-act="edhide" data-i="${i}">${esc(it.hidden ? t("showItem") : t("hideItem"))}</button>`}</div>
+    ${locked || it.k.charAt(0) !== "I" ? `` : `${names.map(([l, k]) => `<input class="inp sm" placeholder="${esc(t("itemName"))} (${l})" data-bind="ed.items.${i}.t.${l}" value="${esc(it.t[l] || "")}">`).join("")}<label class="toggle sm"><input type="checkbox" data-act="edphoto" data-i="${i}" ${it.p ? "checked" : ""} ${it.fixedPhoto ? "disabled" : ""}><span class="sw"></span>${esc(t("needPhoto"))}</label>`}</div>`).join("")}
+  ${locked ? "" : `<button class="pill add" data-act="eddditem">${ic("check")}${esc(t("addItem"))}</button>`}
+  ${locked ? "" : `<label class="toggle"><input type="checkbox" data-act="edactive" ${e.active !== false ? "checked" : ""}><span class="sw"></span>${esc(t("on"))}</label>`}
+  ${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="edcancel">${esc(t("cancel"))}</button><button class="cta" data-act="edsave">${esc(t("save"))}</button></div></div></div>`;
+}
+function newItem(e) { const n = e.items.length + 1; return { k: "I" + n, p: "P" + n, ic: "circle-check", t: { th: "", my: "", zh: "" }, sub: { th: "", my: "", zh: "" }, v: window.BIN_V.slice(), l: clean(window.BIN_L) }; }
+const clean = o => JSON.parse(JSON.stringify(o));
+
+// ---------- ตรวจ (wizard) ----------
+function startWizard() {
+  const a = curArea(); S.W = { area: a, items: visItems(a), i: 0, ans: {}, photos: {}, thumbs: {}, meta: {}, note: "", phase: "step", id: window.uid(), startedAt: Date.now(), busy: false, camErr: false, confirmLeave: false };
+  startGPS(); render(); if (S.W.items.some(i => i.p)) openCam();
+}
+async function openCam() {
+  if (S.stream || !S.W) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.W.camErr = true; render(); return; }
+  try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false }); S.W && (S.W.camErr = false); attachCam(); }
+  catch (e) { if (S.W) { S.W.camErr = true; render(); } }
+}
+function attachCam() { const v = $("cam"); if (v && S.stream) { v.srcObject = S.stream; v.play().catch(() => {}); } }
+function closeCam() { if (S.stream) { S.stream.getTracks().forEach(x => x.stop()); S.stream = null; } }
+function wizardHTML() {
+  const W = S.W, N = W.items.length;
+  if (W.phase === "done") return `<div class="done"><div class="okc ${W.queued ? "warn" : ""}">${ic(W.queued ? "clock" : "check")}</div><h2>${esc(W.queued ? t("queued") : t("sentOk"))}</h2>${W.err ? `<p class="errTxt">${esc(W.err)}</p>` : ""}<button class="cta" data-act="finish">${esc(t("again"))}</button></div>`;
+  const seg = `<div class="seg">${W.items.map((s, i) => `<i class="${(W.phase === "review" || i < W.i) ? "d" : i === W.i ? "c" : ""} ${isBadV(s, W.ans[s.k]) ? "b" : ""}"></i>`).join("")}</div>`;
+  const dlg = W.confirmLeave ? `<div class="sheet-bg"><div class="sheet"><p>${esc(t("leaveAsk"))}</p><div class="row"><button class="ghost" data-act="leaveno">${esc(t("back"))}</button><button class="cta bad" data-act="leaveyes">${esc(t("close"))}</button></div></div></div>` : "";
+  const head = dlg + `<header class="wh"><button class="iconbtn" data-act="leave" aria-label="${esc(t("close"))}">${ic("x")}</button><div class="wt">${W.phase === "review" ? esc(t("review")) : `${esc(t("step"))} ${W.i + 1} ${esc(t("of"))} ${N}`}</div><div class="chips">${chipsHTML()}</div></header>${seg}`;
+  if (W.phase === "review") {
+    const nb = W.items.filter(s => isBadV(s, W.ans[s.k])).length;
+    return `${head}<main class="view wv"><div class="card">${nb ? `<div class="warnTxt">${ic("triangle-alert", "s")}${nb} ${esc(t("problems"))}</div>` : ""}<ul class="rv">${W.items.map(s => `<li class="${isBadV(s, W.ans[s.k]) ? "bad" : ""}"><span>${ic(s.ic || "circle-check")}${esc(L(s.t))}</span><b>${esc(optLabel(s, W.ans[s.k]))}${s.p ? ic("camera", "s") : ""}</b></li>`).join("")}</ul>
+    <label class="lbl">${esc(t("note"))}</label><textarea id="note" rows="3" placeholder="${esc(t("notePh"))}">${esc(W.note)}</textarea></div></main>
+    <footer class="wf"><button class="ghost" data-act="rback">${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="send" ${W.busy ? "disabled" : ""}>${esc(W.busy ? t("sending") : t("send"))}</button></footer>`;
+  }
+  const st = W.items[W.i], has = st.p && W.photos[st.p], ok = !!W.ans[st.k] && (!st.p || has), sub = L(st.sub);
+  const opts = st.v.map((v, k) => `<button class="opt ${W.ans[st.k] === v ? "sel" : ""} ${k > 0 ? "isbad" : ""}" data-act="ans" data-v="${k}"><span class="rd"></span>${esc(L(st.l[k]))}${k > 0 ? ic("triangle-alert", "s") : ""}</button>`).join("");
+  let cam = "";
+  if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" playsinline muted autoplay></video><div class="corners"></div>`)}
+    <div class="camact">${has ? `<button class="ghost light" data-act="retake">${ic("rotate-ccw")}${esc(t("retake"))}</button>` : (W.camErr ? (C.ALLOW_FILE_FALLBACK ? `<button class="shutter-t" data-act="file">${ic("camera")}${esc(t("pickPhoto"))}</button>` : `<button class="shutter-t" data-act="retrycam">${esc(t("retry"))}</button>`) : `<button class="shutter" data-act="snap" aria-label="${esc(t("snap"))}"></button>`)}</div></div>
+    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint"))}</p><input type="file" id="file" accept="image/*" capture="environment" hidden>`;
+  else cam = `<p class="hint">${esc(t("noPhotoStep"))}</p>`;
+  return `${head}<main class="view wv"><div class="qh"><span class="qi">${ic(st.ic || "circle-check")}</span><div><h2>${esc(L(st.t))}</h2>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><div class="opts">${opts}</div>${cam}</main>
+  <footer class="wf"><button class="ghost" data-act="wback" ${W.i === 0 ? "disabled" : ""}>${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="wnext" ${ok ? "" : "disabled"}>${esc(W.i === N - 1 ? t("review") : t("next"))}${ic("chevron-right")}</button></footer>`;
+}
+function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { if (f.files[0]) { const bm = await createImageBitmap(f.files[0]); stampAndStore(bm, bm.width, bm.height, "file"); } }; }
+function stampAndStore(src, sw, sh, source) {
+  const W = S.W, st = W.items[W.i], w = Math.min(C.PHOTO.maxWidth, sw), h = Math.round(sh * w / sw), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const x = cv.getContext("2d"); x.drawImage(src, 0, 0, w, h);
+  const now = new Date(), g = S.gps, fs = Math.max(16, Math.round(w / 38)), lines = [`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}  ${st.k}/${st.p}`, `${W.area.id} · ${S.user.code} ${S.user.name}`, g ? `${g.lat}, ${g.lng} ±${g.acc}m` : "GPS: –"];
+  x.font = `bold ${fs}px sans-serif`; x.textBaseline = "top"; const bh = lines.length * (fs + 6) + 12; x.fillStyle = "rgba(0,0,0,.62)"; x.fillRect(0, h - bh, w, bh); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, 12, h - bh + 7 + i * (fs + 6)));
+  W.photos[st.p] = cv.toDataURL("image/jpeg", C.PHOTO.quality);
+  const tw = 320, tc = document.createElement("canvas"); tc.width = tw; tc.height = Math.round(h * tw / w); tc.getContext("2d").drawImage(cv, 0, 0, tc.width, tc.height); W.thumbs[st.p] = tc.toDataURL("image/jpeg", 0.6);
+  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source };
+  render();
+}
+async function sendAll() {
+  const W = S.W; W.busy = true; render();
+  const payload = { clientId: W.id, area: W.area.id, startedAt: new Date(W.startedAt).toISOString(), deviceTime: new Date().toISOString(), answers: W.ans, photos: W.photos, thumbs: W.thumbs, photoMeta: W.meta, note: (W.note || "").trim(), gps: S.gps, ua: navigator.userAgent };
+  let res; try { res = await B.submit(payload); } catch (e) { W.busy = false; W.err = errMsg(e.code); render(); return; }
+  closeCam(); W.busy = false; W.phase = "done"; W.queued = !!res.queued; W.err = res.authIssue ? t("eAuth") : ""; S.loadedAt = 0; render(); load(true);
+}
+
+// ---------- เหตุการณ์ ----------
+let tx = null;
+const doAuth = async fn => { S.busy = true; S.err = ""; render(); try { await fn(); } catch (e) { S.err = errMsg(e.code); } S.busy = false; render(); };
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
+  const a = el.dataset.act, v = el.dataset.v, W = S.W;
+  switch (a) {
+    case "sheet": S.sheet = v; S.err = ""; break;
+    case "sheetclose": if (el.classList.contains("sheet-bg") && e.target.closest("[data-stop]")) return; S.sheet = null; S.us = null; break;
+    case "setlang": S.lang = v; ls.set("lang", v); S.sheet = null; break;
+    case "settheme": S.theme = v; ls.set("theme", v); break;
+    case "authview": S.authView = v; S.err = ""; break;
+    case "showpw": S.f.show = !S.f.show; break;
+    case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; await afterLogin(); }); return; }
+    case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
+      await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
+    case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
+    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v !== "check") load(); break;
+    case "area": S.areaId = v; S.F = { text: "", date: "", code: "all", bad: false, page: 1 }; break;
+    case "start": startWizard(); return;
+    case "reset": await B.reset(); S.reports = null; S.user = null; S.authView = "login"; render(); return;
+    case "reload": await load(true); return;
+    case "admreload": await loadAdmin(); return;
+    case "fcode": S.F.code = v; S.F.page = 1; break;
+    case "more": S.F.page++; break;
+    case "open": S.lb = { id: el.dataset.id, p: el.dataset.p }; break;
+    case "lbclose": if (e.target.closest(".lbc") && !e.target.closest(".x")) return; S.lb = null; break;
+    case "lbprev": lbMove(-1); return; case "lbnext": lbMove(1); return;
+    case "evphoto": { const r = (S.reports || []).find(x => x.id === el.dataset.id), ar = areaById((r && r.area) || "WWT"), it = ar && ar.items.find(i => i.k === el.dataset.k); S.tab = "photos"; S.areaId = ar.id; S.F = { text: "", date: "", code: "all", bad: false, page: 1 }; const p = it && it.p ? it.p : (photoItems(ar)[0] || {}).p; if (r && p) S.lb = { id: r.id, p }; break; }
+    // wizard
+    case "leave": W.confirmLeave = true; break; case "leaveno": W.confirmLeave = false; break; case "leaveyes": closeCam(); S.W = null; break;
+    case "ans": W.ans[W.items[W.i].k] = W.items[W.i].v[+v]; break;
+    case "snap": { const vd = $("cam"); if (!vd || !vd.videoWidth) { W.camErr = true; break; } stampAndStore(vd, vd.videoWidth, vd.videoHeight, "live"); return; }
+    case "retake": { const p = W.items[W.i].p; delete W.photos[p]; delete W.thumbs[p]; delete W.meta[p]; if (!S.stream) openCam(); break; }
+    case "retrycam": W.camErr = false; closeCam(); render(); openCam(); return;
+    case "file": $("file").click(); return;
+    case "wnext": if (W.i < W.items.length - 1) W.i++; else W.phase = "review"; break;
+    case "wback": if (W.i > 0) W.i--; break; case "rback": W.phase = "step"; break;
+    case "send": sendAll(); return;
+    case "finish": closeCam(); S.W = null; S.tab = "check"; break;
+    // admin
+    case "user": S.us = clean((S.adm.users || []).find(u => u.code === el.dataset.code)); S.sheet = "user"; S.f.newpwd = ""; S.err = ""; break;
+    case "quick": await userSet({ code: el.dataset.code, status: el.dataset.s }); return;
+    case "uset": { const o = { code: S.us.code }; if (el.dataset.s) o.status = el.dataset.s; if (el.dataset.r) o.role = el.dataset.r; if (el.dataset.pw) { if (!S.f.newpwd || S.f.newpwd.length < 6) { S.err = t("eShort"); break; } o.password = S.f.newpwd; } await userSet(o, true); return; }
+    case "addusersheet": S.f = { code: "", name: "", pwd: "" }; S.sheet = "adduser"; S.err = ""; break;
+    case "newuser": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } await userSet({ code: f.code, name: f.name, password: f.pwd, create: true, status: "active" }, true); return; }
+    case "newarea": S.ed = { isNew: true, id: "A" + Date.now().toString(36), name: { th: "", my: "", zh: "" }, active: true, target: 2, ref: { lat: null, lng: null, radiusM: 150 }, items: [] }; S.ed.items.push(newItem(S.ed)); S.err = ""; break;
+    case "editarea": { const ar = areaById(el.dataset.id); S.ed = { ...clean(ar), isNew: false }; S.err = ""; break; }
+    case "eddditem": S.ed.items.push(newItem(S.ed)); break;
+    case "edhide": S.ed.items[+el.dataset.i].hidden = !S.ed.items[+el.dataset.i].hidden; break;
+    case "edref": if (S.gps) S.ed.ref = { lat: S.gps.lat, lng: S.gps.lng, radiusM: (S.ed.ref && S.ed.ref.radiusM) || 150 }; else { startGPS(); S.err = t("gpsNo"); } break;
+    case "edcancel": S.ed = null; S.err = ""; break;
+    case "edsave": await saveArea(); return;
+  }
+  render();
+});
+async function userSet(o, closeSheet) {
+  try { const u = await B.adminUserSet(o); const arr = S.adm.users || (S.adm.users = []); const i = arr.findIndex(x => x.code === u.code); if (i < 0) arr.push(u); else arr[i] = u; S.err = ""; if (closeSheet) { S.sheet = null; S.us = null; } } catch (e) { S.err = errMsg(e.code); }
+  render();
+}
+async function saveArea() {
+  const e = S.ed; if (!e.builtin) { if (!(e.name.th || e.name.my || e.name.zh)) { S.err = t("eFill"); return render(); } e.items.forEach(it => { if (it.k.charAt(0) === "I" && !(it.t.th || it.t.my || it.t.zh)) it.hidden = true; }); if (!e.items.some(i => !i.hidden && i.k)) { S.err = t("eFill"); return render(); } }
+  e.target = Math.max(1, Math.min(12, +e.target || 2));
+  try { await B.areaSave(e); S.ed = null; S.err = ""; await loadAreas(); } catch (x) { S.err = errMsg(x.code); }
+  render();
+}
+document.addEventListener("change", e => {
+  const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
+  if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
+  if (a === "fbad") { S.F.bad = el.checked; S.F.page = 1; render(); }
+  if (a === "edphoto") { const it = S.ed.items[+el.dataset.i]; it.p = el.checked ? "P" + (+el.dataset.i + 1) : null; render(); }
+  if (a === "edactive") { S.ed.active = el.checked; render(); }
+});
+let ft = null;
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.bind) { let v = el.value; if (el.dataset.bind === "ed.target") v = +v; setPath(S, el.dataset.bind, v); return; }
+  if (el.dataset && el.dataset.act === "ftext") { S.F.text = el.value; S.F.page = 1; clearTimeout(ft); ft = setTimeout(() => { render(); const i = $("q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && !S.user && e.target.dataset && e.target.dataset.bind) { const b = document.querySelector('[data-act=dologin],[data-act=dosignup]'); if (b) b.click(); } if (!S.lb) return; if (e.key === "Escape") { S.lb = null; render(); } if (e.key === "ArrowRight") lbMove(1); if (e.key === "ArrowLeft") lbMove(-1); });
+document.addEventListener("touchstart", e => { if (S.lb) tx = e.touches[0].clientX; }, { passive: true });
+document.addEventListener("touchend", e => { if (S.lb && tx != null) { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) lbMove(dx < 0 ? 1 : -1); } tx = null; }, { passive: true });
+addEventListener("online", () => { B.flush().then(() => load(true)); paintChips(); }); addEventListener("offline", paintChips);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.W && S.W.phase === "step" && !S.stream && !S.W.camErr && S.W.items[S.W.i].p) openCam(); });
+if ("serviceWorker" in navigator && B.mode !== "demo") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+(async () => {
+  applyTheme(); await B.init(); startGPS(); render();
+  const u = await B.restore(); if (u) { S.user = u; await afterLogin(); } else render();
+  setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
+})();
+window.__app = { S, load, render, startWizard };
+})();

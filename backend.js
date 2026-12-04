@@ -1,0 +1,65 @@
+// ชั้นข้อมูล: Api (Apps Script จริง, ยืนยันตัวตนที่เซิร์ฟเวอร์) / Demo (ข้อมูลในเครื่อง ใช้ทดลอง — ล็อกอินเป็นแบบจำลองในเครื่องเท่านั้น)
+// รายงาน R: {id, ts, emp, area, a:{itemKey:ค่า}, flags[], dist, note, tid:{p:ref}, fid:{p:ref}}
+(() => {
+const C = window.APP_CONFIG, DEMO = C.MODE === "demo";
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+window.uid = uid;
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+const fail = c => { const e = new Error(c); e.code = c; throw e; };
+
+// ---------- IndexedDB (หรือหน่วยความจำถ้าใช้ไม่ได้) ----------
+const STORES = { q: "clientId", reports: "id", imgs: "ref", users: "code", areas: "id" };
+const dbp = new Promise((res, rej) => { const r = indexedDB.open(DEMO ? "wwt-demo" : "wwt", 2); r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of Object.entries(STORES)) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const memStores = {};
+const memStore = name => { const m = memStores[name] || (memStores[name] = new Map()), key = STORES[name];
+  const req = v => { const r = { result: v }; setTimeout(() => r.onsuccess && r.onsuccess(), 0); return r; };
+  return { put: o => { m.set(o[key], o); return req(); }, get: k => req(m.get(k)), delete: k => { m.delete(k); return req(); }, getAll: () => req([...m.values()]), count: () => req(m.size), clear: () => { m.clear(); return req(); } }; };
+const op = async (store, mode, fn) => { const db = await dbp.catch(() => null); if (!db) return new Promise(res => { const r = fn(memStore(store)); r.onsuccess = () => res(r.result); });
+  return new Promise((res, rej) => { const t = db.transaction(store, mode), s = t.objectStore(store), r = fn(s); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
+const put = (s, o) => op(s, "readwrite", st => st.put(o)), get = (s, k) => op(s, "readonly", st => st.get(k)), all = s => op(s, "readonly", st => st.getAll()), del = (s, k) => op(s, "readwrite", st => st.delete(k)), count = s => op(s, "readonly", st => st.count()), clear = s => op(s, "readwrite", st => st.clear());
+const clean = o => JSON.parse(JSON.stringify(o));
+const WWT = () => clean(window.WWT_AREA);
+const mergeWwt = ov => { const a = WWT(); if (ov) { if (ov.ref) a.ref = ov.ref; if (ov.target) a.target = ov.target; } return a; };
+
+// ---------- Api (Apps Script) ----------
+const cache = new Map();
+const tok = () => ls.get("tok");
+async function call(action, body, token) {
+  if (!C.API_URL) fail("net");
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 120000); let j;
+  try { const r = await fetch(C.API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, token: token === undefined ? tok() : token, ...body }), signal: ctl.signal }); j = await r.json(); }
+  catch (e) { fail("net"); } finally { clearTimeout(to); }
+  if (!j.ok) fail(j.error || "server"); return j;
+}
+let flushing = false, curCode = null;
+const Api = {
+  mode: "api",
+  async init() {},
+  async restore() { if (!tok()) return null; try { const j = await call("me", {}); curCode = j.user.code; return j.user; } catch (e) { if (e.code === "auth") ls.del("tok"); return null; } },
+  async signup(code, name, password, adminCode) { const j = await call("signup", { code, name, password, adminCode }, ""); return { status: j.status }; },
+  async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); curCode = j.user.code; return j.user; },
+  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); curCode = null; cache.clear(); },
+  async areas() { return (await call("areas", {})).areas; },
+  async submit(p) {
+    try { return await call("submit", p); }
+    catch (e) { if (e.code === "net" || e.code === "auth") { await put("q", { clientId: p.clientId, code: curCode, payload: p }); return { ok: true, queued: true, authIssue: e.code === "auth" }; } throw e; }
+  },
+  async flush() {
+    if (flushing || !navigator.onLine || !C.API_URL || !tok()) return; flushing = true;
+    try { for (const o of await all("q")) { if (o.code !== curCode) continue; try { await call("submit", o.payload); await del("q", o.clientId); } catch (e) { if (e.code === "net" || e.code === "auth") break; await del("q", o.clientId); } } } finally { flushing = false; }
+  },
+  pending: () => count("q").catch(() => 0),
+  async summary() { return (await call("summary", { days: 14 })).reports; },
+  async imgs(refs, k) {
+    const kk = k || "t", ck = r => kk + r, need = refs.filter(r => !cache.has(ck(r))), out = {};
+    for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => cache.set(ck(a), b)); }
+    refs.forEach(r => { if (cache.has(ck(r))) out[r] = cache.get(ck(r)); }); return out;
+  },
+  async adminUsers() { return (await call("admin_users", {})).users; },
+  async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
+  async areaSave(a) { return (await call("area_save", { area: a })).area; },
+  async reset() {}
+};
+window.Backend = Api;
+window.BK = { ls, fail, put, get, all, del, count, clear, clean, WWT, mergeWwt };
+})();
