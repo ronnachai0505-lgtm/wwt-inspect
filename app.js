@@ -232,9 +232,20 @@ function startWizard() {
 async function openCam() {
   if (S.stream || !S.W) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.W.camErr = true; render(); return; }
-  try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false }); S.W && (S.W.camErr = false); attachCam(); }
+  try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false }); S.W && (S.W.camErr = false); await camCaps(); render(); attachCam(); }
   catch (e) { if (S.W) { S.W.camErr = true; render(); } }
 }
+// ไฟฉาย (Android Chrome รองรับ; iOS Safari ไม่รองรับ → ใช้ปุ่ม "กล้องเครื่อง (แฟลช)" แทน) + โหมดกลางคืน (เร่งความสว่างซอฟต์แวร์ ทั้ง iPhone/Android)
+const nightAuto = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
+async function camCaps() {
+  const tr = S.stream && S.stream.getVideoTracks()[0]; S.torchOK = false; if (!tr) return;
+  try { const c = tr.getCapabilities ? tr.getCapabilities() : {}; S.torchOK = !!c.torch; const adv = {}; if (c.exposureMode && c.exposureMode.includes("continuous")) adv.exposureMode = "continuous"; if (c.exposureCompensation) adv.exposureCompensation = Math.min(c.exposureCompensation.max, c.exposureCompensation.min + (c.exposureCompensation.max - c.exposureCompensation.min) * 0.75); if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] }); } catch (e) {}
+  if (S.night == null) S.night = nightAuto();
+  if (S.torch) await setTorch(true);
+}
+async function setTorch(on) { const tr = S.stream && S.stream.getVideoTracks()[0]; if (!tr) return; try { await tr.applyConstraints({ advanced: [{ torch: !!on }] }); S.torch = !!on; } catch (e) { S.torch = false; S.torchOK = false; } }
+const NIGHT_GAIN = 1.9;
+function gainPixels(x, w, h) { const im = x.getImageData(0, 0, w, h), d = im.data, lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = 255 * Math.pow(i / 255, 1 / NIGHT_GAIN); for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; } x.putImageData(im, 0, 0); }
 function attachCam() { const v = $("cam"); if (v && S.stream) { v.srcObject = S.stream; v.play().catch(() => {}); } }
 function closeCam() { if (S.stream) { S.stream.getTracks().forEach(x => x.stop()); S.stream = null; } }
 function wizardHTML() {
@@ -252,22 +263,22 @@ function wizardHTML() {
   const st = W.items[W.i], has = st.p && W.photos[st.p], ok = !!W.ans[st.k] && (!st.p || has), sub = L(st.sub);
   const opts = st.v.map((v, k) => `<button class="opt ${W.ans[st.k] === v ? "sel" : ""} ${k > 0 ? "isbad" : ""}" data-act="ans" data-v="${k}"><span class="rd"></span>${esc(L(st.l[k]))}${k > 0 ? ic("triangle-alert", "s") : ""}</button>`).join("");
   let cam = "";
-  if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" playsinline muted autoplay></video><div class="corners"></div>`)}
+  if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" class="${S.night ? "night" : ""}" playsinline muted autoplay></video><div class="corners"></div><div class="camtools">${S.torchOK ? `<button class="ct ${S.torch ? "on" : ""}" data-act="torch" aria-label="${esc(t("torch"))}">${ic("zap")}</button>` : ""}<button class="ct ${S.night ? "on" : ""}" data-act="night" aria-label="${esc(t("night"))}">${ic("moon")}</button></div>`)}
     <div class="camact">${has ? `<button class="ghost light" data-act="retake">${ic("rotate-ccw")}${esc(t("retake"))}</button>` : (W.camErr ? (C.ALLOW_FILE_FALLBACK ? `<button class="shutter-t" data-act="file">${ic("camera")}${esc(t("pickPhoto"))}</button>` : `<button class="shutter-t" data-act="retrycam">${esc(t("retry"))}</button>`) : `<button class="shutter" data-act="snap" aria-label="${esc(t("snap"))}"></button>`)}</div></div>
-    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint"))}</p><input type="file" id="file" accept="image/*" capture="environment" hidden>`;
+    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint"))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t("nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
   else cam = `<p class="hint">${esc(t("noPhotoStep"))}</p>`;
   return `${head}<main class="view wv"><div class="qh"><span class="qi">${ic(st.ic || "circle-check")}</span><div><h2>${esc(L(st.t))}</h2>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><div class="opts">${opts}</div>${cam}</main>
   <footer class="wf"><button class="ghost" data-act="wback" ${W.i === 0 ? "disabled" : ""}>${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="wnext" ${ok ? "" : "disabled"}>${esc(W.i === N - 1 ? t("review") : t("next"))}${ic("chevron-right")}</button></footer>`;
 }
-function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { if (f.files[0]) { const bm = await createImageBitmap(f.files[0]); stampAndStore(bm, bm.width, bm.height, "file"); } }; }
-function stampAndStore(src, sw, sh, source) {
+function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { const fl = f.files[0]; f.value = ""; if (!fl) return; if (!C.ALLOW_FILE_FALLBACK && (!fl.lastModified || Math.abs(Date.now() - fl.lastModified) > 180000)) { S.W.nativeErr = true; render(); return; } S.W.nativeErr = false; const bm = await createImageBitmap(fl, { imageOrientation: "from-image" }).catch(() => createImageBitmap(fl)); stampAndStore(bm, bm.width, bm.height, C.ALLOW_FILE_FALLBACK ? "file" : "live", "native"); }; }
+function stampAndStore(src, sw, sh, source, via) {
   const W = S.W, st = W.items[W.i], w = Math.min(C.PHOTO.maxWidth, sw), h = Math.round(sh * w / sw), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  const x = cv.getContext("2d"); x.drawImage(src, 0, 0, w, h);
+  const x = cv.getContext("2d", { willReadFrequently: !!(S.night && !via) }); x.drawImage(src, 0, 0, w, h); if (S.night && !via) { try { gainPixels(x, w, h); } catch (e) {} }
   const now = new Date(), g = S.gps, fs = Math.max(16, Math.round(w / 38)), lines = [`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}  ${st.k}/${st.p}`, `${W.area.id} · ${S.user.code} ${S.user.name}`, g ? `${g.lat}, ${g.lng} ±${g.acc}m` : "GPS: –"];
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = "top"; const bh = lines.length * (fs + 6) + 12; x.fillStyle = "rgba(0,0,0,.62)"; x.fillRect(0, h - bh, w, bh); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, 12, h - bh + 7 + i * (fs + 6)));
   W.photos[st.p] = cv.toDataURL("image/jpeg", C.PHOTO.quality);
   const tw = 320, tc = document.createElement("canvas"); tc.width = tw; tc.height = Math.round(h * tw / w); tc.getContext("2d").drawImage(cv, 0, 0, tc.width, tc.height); W.thumbs[st.p] = tc.toDataURL("image/jpeg", 0.6);
-  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source };
+  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source, via: via || "app", night: !!(S.night && !via), torch: !!S.torch };
   render();
 }
 async function sendAll() {
@@ -313,6 +324,9 @@ document.addEventListener("click", async e => {
     case "retake": { const p = W.items[W.i].p; delete W.photos[p]; delete W.thumbs[p]; delete W.meta[p]; if (!S.stream) openCam(); break; }
     case "retrycam": W.camErr = false; closeCam(); render(); openCam(); return;
     case "file": $("file").click(); return;
+    case "native": $("file").click(); return;
+    case "torch": await setTorch(!S.torch); break;
+    case "night": S.night = !S.night; break;
     case "wnext": if (W.i < W.items.length - 1) W.i++; else W.phase = "review"; break;
     case "wback": if (W.i > 0) W.i--; break; case "rback": W.phase = "step"; break;
     case "send": sendAll(); return;

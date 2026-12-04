@@ -119,3 +119,5 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .card{border-radius:var(--r)}
 .cam{border-radius:22px}
 .seg3 button,.segc button{white-space:nowrap}.mono{white-space:nowrap}
+
+.cam video.night{filter:brightness(1.9) contrast(1.1)}.camtools{position:absolute;top:12px;right:12px;display:flex;gap:10px}.ct{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;backdrop-filter:blur(8px)}.ct.on{background:#ffd60a;color:#000}.ghost.wide{width:100%;margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:center}
