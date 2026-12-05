@@ -161,19 +161,19 @@ html[data-theme=dark] body.authpg{background:linear-gradient(180deg,var(--bg) 35
 .art .wsh path{fill:none;stroke:#fff;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:.55;animation:nrp 7s linear infinite}.art .wlight{fill:#fff;opacity:.16}
 .art .tw,.art .glass,.art .par,.art .gr,.art .org,.art .cu,.art .ring,.art .ringfill,.art image,.art .lawn,.art .lawn2,.art .rim,.art .water{animation:nfin 1.2s 1.5s both}
 
-.art .cu.dg{fill:#8CBDE8;fill-opacity:.8;stroke-width:2.4}
-.art .lw,.art .pp,.art .beam,.art .lglow{display:none}.art .lens{fill:#FFF3C4;filter:drop-shadow(0 0 4px #FFE9A0)}
+.art .dgl{fill:#8CBDE8;fill-opacity:.85}
+.art .lw,.art .wall,.art .beam,.art .lglow{display:none}.art .lens{fill:#E9E3C8}html[data-theme=dark] .art .lens{fill:#FFF3C4;filter:drop-shadow(0 0 4px #FFE9A0)}
 @keyframes nfk{0%,100%{opacity:.85}45%{opacity:.5}60%{opacity:.95}}@keyframes npw{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}@keyframes nlgl{50%{opacity:.7}}
 /* ---- กลางคืน (ธีมมืด): ไฟสำนักงานติด มีคนทำงาน สปอตไลต์ส่องตรา ---- */
 html[data-theme=dark] .art .tw{fill:#2B3652}html[data-theme=dark] .art .par{fill:#34405E;stroke:#6C84B0}html[data-theme=dark] .art .glass{fill:#14213A;opacity:1}
-html[data-theme=dark] .art .cu.dg{fill:#14213A;fill-opacity:1}html[data-theme=dark] .art .ringfill{fill:#1C2C4A}html[data-theme=dark] .art .lawn{fill:#1F4A35}html[data-theme=dark] .art .lawn2{fill:#1A3F2E}
+html[data-theme=dark] .art .dgl{fill:#14213A;fill-opacity:1}html[data-theme=dark] .art .ringfill{fill:#1C2C4A}html[data-theme=dark] .art .lawn{fill:#1F4A35}html[data-theme=dark] .art .lawn2{fill:#1A3F2E}
 html[data-theme=dark] .art .rim{fill:#3A4660;stroke:#6C84B0}html[data-theme=dark] .art .water{opacity:.8}
 html[data-theme=dark] .art .l,html[data-theme=dark] .art .m{stroke:#6C84B0}html[data-theme=dark] .art .cl{fill:#2A3550;stroke:#44567A}html[data-theme=dark] .art .ci{stroke:#44567A}
 html[data-theme=dark] .art .org{fill:#8A6A3A}html[data-theme=dark] .art .gr{fill:#2E6B49}html[data-theme=dark] .art .sun{fill:#DDE6FF;opacity:.3}html[data-theme=dark] .art .rb{display:none}
 html[data-theme=dark] .shine{display:none}html[data-theme=dark] .birds{stroke:#9DB4DA}
 html[data-theme=dark] .art .lw{display:block;opacity:.88}html[data-theme=dark] .art .lw.fk{animation:nfk 5s ease-in-out infinite}
-html[data-theme=dark] .art .pp{display:block;fill:#6B4220;opacity:.85}html[data-theme=dark] .art .pp.pw{animation:npw 4s ease-in-out infinite alternate}html[data-theme=dark] .art .pp.pd{fill:#4A2D14}
-html[data-theme=dark] .art .beam{display:block;animation:nlgl 5s ease-in-out infinite}html[data-theme=dark] .art .lglow{display:block;animation:nlgl 5s ease-in-out infinite}
+
+html[data-theme=dark] .art .wall{display:block;mix-blend-mode:screen;animation:nlgl 6s ease-in-out infinite}html[data-theme=dark] .art .beam{display:block;animation:nlgl 5s ease-in-out infinite}html[data-theme=dark] .art .lglow{display:block;animation:nlgl 5s ease-in-out infinite}
 .sf .stem2{stroke-dasharray:60;stroke-dashoffset:60;animation:nsg 1.4s var(--d) ease-out forwards}
 .sf .lfy{transform-box:fill-box;transform-origin:bottom center;transform:scale(0);animation:nlg .8s calc(var(--d) + .7s) ease-out forwards}
 .sf .hd>*{transform-box:fill-box;transform-origin:center;transform:scale(0);animation:nhg 1s calc(var(--d) + 1.1s) cubic-bezier(.2,1.4,.4,1) forwards}
