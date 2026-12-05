@@ -102,11 +102,22 @@ const MODS = [
   { id: "admin", tab: "admin", icon: "settings", l: "modAdmin", d: "modAdminD", on: tb => tb === "admin", admin: true }
 ];
 const mods = () => MODS.filter(m => !m.admin || isAdmin());
+// ---------- แจ้งเตือนในแอป: กะเริ่มแล้ว 1 ชม. ยังไม่มีการตรวจ ----------
+const SHIFT = { m: 6, n: 18 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
+function shiftStartMs(now = Date.now()) { const l = now + 7 * 36e5, day = Math.floor(l / 864e5) * 864e5, hr = (l - day) / 36e5; const s = hr >= SHIFT.m && hr < SHIFT.n ? day + SHIFT.m * 36e5 : (hr >= SHIFT.n ? day : day - 864e5) + SHIFT.n * 36e5; return s - 7 * 36e5; }
+let dueShown = false;
+function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st = shiftStartMs(); return Date.now() >= st + 36e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
+function dueHTML() {
+  const st = dueStart(); dueShown = !!st; if (!st) return "";
+  const hr = Math.floor((((st + 7 * 36e5) % 864e5) / 36e5)), isM = hr === SHIFT.m;
+  return `<div class="dueBan" role="alert"><span>⏰</span><div><b>${esc(t("dueTitle"))}</b><small>${esc(t("dueMsg").replace("{s}", t(isM ? "shiftM" : "shiftN")).replace("{h}", String(hr).padStart(2, "0") + ":00"))}</small></div>${S.tab === "check" ? "" : `<button class="cta sm" data-act="tab" data-v="check">${esc(t("dueGo"))}</button>`}</div>`;
+}
+setInterval(() => { if (!S.user || S.W || S.sheet) return; if (!!dueStart() !== dueShown) render(); }, 60000);
 function hubHTML() {
-  return `<section class="hero"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div></section>
+  return `${dueHTML()}<section class="hero"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div></section>
   ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
 }
-function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
+function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
 
 // ---------- วาดหน้า ----------
 function render() {
@@ -130,11 +141,12 @@ function sheetHTML() {
   if (sh === "profile" && S.user) return bg(`<div class="pro"><div class="avatar big">${esc(S.user.name.charAt(0).toUpperCase())}</div><div><b>${esc(S.user.name)}</b><small>${esc(S.user.code)} · ${esc(t(S.user.role === "admin" ? "roleAdmin" : "roleStaff"))}</small></div></div>
     <div class="lbl">${esc(t("themeT"))}</div><div class="segc">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([k, l]) => `<button class="${S.theme === k ? "on" : ""}" data-act="settheme" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>
     <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div>
+    <div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.myemail" placeholder="name@gmail.com" value="${esc(S.f.myemail != null ? S.f.myemail : (S.user.email || ""))}"><button class="cta sm" data-act="setmail">${esc(t("save"))}</button></div><small class="hint">${esc(t("emailHint"))}</small>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}${S.note ? `<p class="okTxt">${esc(S.note)}</p>` : ""}
     <button class="cta bad" data-act="logout">${ic("x")}${esc(t("logout"))}</button>`);
   if (sh === "user" && S.us) { const u = S.us; return bg(`<div class="pro"><div class="avatar big">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))} · ${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</small></div></div>
     <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
     ${u.role === "admin" ? `<button data-act="uset" data-r="staff">${esc(t("makeStaff"))}</button>` : `<button data-act="uset" data-r="admin">${esc(t("makeAdmin"))}</button>`}</div>
-    <button class="cta bad" data-act="udel">${esc(t("delUser"))}</button><div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
+    <button class="cta bad" data-act="udel">${esc(t("delUser"))}</button><div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.uemail" placeholder="name@gmail.com" value="${esc(S.f.uemail != null ? S.f.uemail : (u.email || ""))}"><button class="cta sm" data-act="uset" data-em="1">${esc(t("save"))}</button></div><div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
   if (sh === "adduser") return bg(`<h3>${esc(t("addUser"))}</h3>${field("f.code", t("code"), "text", t("codePh"))}${field("f.name", t("fullName"), "text")}${field("f.pwd", t("pwd"), "password")}${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="sheetclose">${esc(t("cancel"))}</button><button class="cta" data-act="newuser">${esc(t("save"))}</button></div>`);
   return "";
 }
@@ -349,7 +361,8 @@ document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
   const a = el.dataset.act, v = el.dataset.v, W = S.W;
   switch (a) {
-    case "sheet": S.sheet = v; S.err = ""; break;
+    case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; break;
+    case "setmail": { try { const u = await B.setEmail((S.f.myemail != null ? S.f.myemail : (S.user.email || "")).trim()); S.user = { ...S.user, ...u }; S.f.myemail = u.email; S.err = ""; S.note = t("emailSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "sheetclose": if (el.classList.contains("sheet-bg") && e.target.closest("[data-stop]")) return; S.sheet = null; S.us = null; break;
     case "setlang": S.lang = v; ls.set("lang", v); S.sheet = null; break;
     case "settheme": S.theme = v; ls.set("theme", v); break;
@@ -391,10 +404,10 @@ document.addEventListener("click", async e => {
     case "send": sendAll(); return;
     case "finish": closeCam(); S.W = null; S.tab = "check"; break;
     // admin
-    case "user": S.us = clean((S.adm.users || []).find(u => u.code === el.dataset.code)); S.sheet = "user"; S.f.newpwd = ""; S.err = ""; break;
+    case "user": S.us = clean((S.adm.users || []).find(u => u.code === el.dataset.code)); S.sheet = "user"; S.f.newpwd = ""; S.f.uemail = null; S.err = ""; break;
     case "quick": await userSet({ code: el.dataset.code, status: el.dataset.s }); return;
     case "udel": { if (!confirm(t("delUserQ").replace("{n}", S.us.name + " (" + S.us.code + ")"))) return; try { await B.adminUserDel(S.us.code); S.adm.users = (S.adm.users || []).filter(x => x.code !== S.us.code); S.err = ""; S.sheet = null; S.us = null; } catch (e) { S.err = errMsg(e.code); } render(); return; }
-    case "uset": { const o = { code: S.us.code }; if (el.dataset.s) o.status = el.dataset.s; if (el.dataset.r) o.role = el.dataset.r; if (el.dataset.pw) { if (!S.f.newpwd || S.f.newpwd.length < 6) { S.err = t("eShort"); break; } o.password = S.f.newpwd; } await userSet(o, true); return; }
+    case "uset": { const o = { code: S.us.code }; if (el.dataset.s) o.status = el.dataset.s; if (el.dataset.r) o.role = el.dataset.r; if (el.dataset.em) { o.email = (S.f.uemail != null ? S.f.uemail : (S.us.email || "")).trim(); } if (el.dataset.pw) { if (!S.f.newpwd || S.f.newpwd.length < 6) { S.err = t("eShort"); break; } o.password = S.f.newpwd; } await userSet(o, true); return; }
     case "addusersheet": S.f = { code: "", name: "", pwd: "" }; S.sheet = "adduser"; S.err = ""; break;
     case "newuser": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } await userSet({ code: f.code, name: f.name, password: f.pwd, create: true, status: "active" }, true); return; }
     case "newarea": S.ed = { isNew: true, id: "A" + Date.now().toString(36), name: { th: "", my: "", zh: "" }, active: true, target: 2, ref: { lat: null, lng: null, radiusM: 150 }, items: [] }; S.ed.items.push(newItem(S.ed)); S.err = ""; break;

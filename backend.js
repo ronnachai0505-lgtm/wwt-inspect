@@ -70,6 +70,7 @@ const Api = {
   async learn() { return await call("learn", {}); },
   async quizGet(lessonId) { return await call("quiz_get", { lessonId }); },
   async quizSubmit(lessonId, answers) { return await call("quiz_submit", { lessonId, answers }); },
+  async setEmail(email) { const j = await call("set_email", { email }); ls.set("usr", JSON.stringify(j.user)); return j.user; },
   async learnAdmin() { return await call("learn_admin", {}); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}

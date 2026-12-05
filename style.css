@@ -133,3 +133,5 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .subnav{margin:6px 0 10px}
 
 .lbimg img.blur{filter:blur(6px);transform:scale(1.02)}
+
+.dueBan{display:flex;align-items:center;gap:12px;margin:10px 0;padding:12px 14px;border-radius:18px;background:var(--badbg);color:var(--bad);border:1px solid currentColor}.dueBan>span{font-size:1.4rem}.dueBan>div{flex:1}.dueBan b{display:block}.dueBan small{display:block;opacity:.9;color:inherit}.okTxt{color:var(--ok,#2e7d32);font-size:.9rem;margin:6px 0}.hint{display:block;opacity:.7;margin:4px 0 10px}
