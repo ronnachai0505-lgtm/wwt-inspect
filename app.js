@@ -126,7 +126,7 @@ function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st
 function dueHTML() {
   const st = dueStart(); dueShown = !!st; if (!st) return "";
   const hr = Math.floor((((st + 7 * 36e5) % 864e5) / 36e5)), isM = hr === SHIFT.m;
-  return `<div class="dueBan" role="alert"><span>⏰</span><div><b>${esc(t("dueTitle"))}</b><small>${esc(t("dueMsg").replace("{s}", t(isM ? "shiftM" : "shiftN")).replace("{h}", String(hr).padStart(2, "0") + ":00"))}</small></div>${S.tab === "check" ? "" : `<button class="cta sm" data-act="tab" data-v="check">${esc(t("dueGo"))}</button>`}</div>`;
+  return `<div class="dueBan" role="alert"><span class="dueic" aria-hidden="true">${ic("clock")}</span><div><b>${esc(t("dueTitle"))}</b><small>${esc(t("dueMsg").replace("{s}", t(isM ? "shiftM" : "shiftN")).replace("{h}", String(hr).padStart(2, "0") + ":00"))}</small></div>${S.tab === "check" ? "" : `<button class="cta sm" data-act="tab" data-v="check">${esc(t("dueGo"))}</button>`}</div>`;
 }
 setInterval(() => { if (!S.user || S.W || S.sheet) return; if (!!dueStart() !== dueShown) render(); }, 60000);
 // ---------- ภารกิจกะ: ต้นไม้โตตามจำนวนครั้งที่ตรวจในกะนี้ (ข้อมูลจริงจาก S.reports) ----------
@@ -160,7 +160,7 @@ function render() {
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
-  <nav class="tabbar">${tabs.map(([k, i, l, on]) => `<button class="${on() ? "on" : ""}" data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
+  <nav class="tabbar" aria-label="${esc(t("app"))}">${tabs.map(([k, i, l, on]) => `<button class="${on() ? "on" : ""}"${on() ? ' aria-current="page"' : ""} data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
   ${sheetHTML()}${S.lb ? lightboxHTML() : ""}`;
   if (S.tab === "photos") hydrateThumbs(); if (S.lb) hydrateLightbox();
 }

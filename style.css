@@ -240,3 +240,56 @@ body.wiz .done{flex:1}
 
 /* ประหยัดแบตเครื่อง: หยุดแอนิเมชันตกแต่งหลังไม่แตะจอ 30 วินาที (แตะแล้วเล่นต่อ) */
 html.calm #bg *,html.calm .birds *,html.calm .shine,html.calm .env *,html.calm .msn *,html.calm .auth .cta,html.calm .auth .inp,html.calm .tt,html.calm .uw path{animation-play-state:paused!important}
+
+/* ===== ปรับดีไซน์ v38 (ชั้นเสริม: คอนทราสต์ ≥4.5:1, โฟกัส, ปุ่มกด, ขนาดแตะ ≥44px, จังหวะระยะ 4/8) — โครงสร้างและรายละเอียดเดิมไม่เปลี่ยน ===== */
+html[data-theme=light],:root{--brandS:#2B6CB8;--brandTx:#1F5AA0;--badS:#C4261C;--badTx:#C21A10;--ok:#1E7A35;--mute:#5F6066;--hero:linear-gradient(135deg,#3F7FD0,#6D68C9);--sh:0 1px 2px rgba(28,52,96,.05),0 8px 24px rgba(28,52,96,.08);--ring:0 0 0 3px color-mix(in srgb,var(--brand) 45%,transparent)}
+html[data-theme=dark]{--brandS:#2F6FC4;--brandTx:#8FC0FF;--badS:#C9261B;--badTx:#FF6B61;--mute:#A4A4AB;--hero:linear-gradient(135deg,#3A6FBA,#5A58B4);--ring:0 0 0 3px color-mix(in srgb,var(--brand2) 55%,transparent)}
+/* ตัวอักษรและตัวเลข */
+h1,h2,.hero h2{letter-spacing:-.01em}.kv2,.bv,.ring text,.hero .ring{font-variant-numeric:tabular-nums}
+.th i{font-size:.75rem}.tabbar button{font-size:.75rem}.chip{font-size:.8rem}
+/* คอนทราสต์ปุ่มและป้ายที่เป็นตัวอักษรขาว */
+.cta,.tabbar button.on,.fchip.on,.logo,.qi,.avatar,.logo.xl{background:var(--brandS)}
+.cta{box-shadow:0 6px 16px color-mix(in srgb,var(--brandS) 32%,transparent),inset 0 1px 0 rgba(255,255,255,.22)}
+.cta.bad{background:var(--badS);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.cta.ghost{background:transparent;color:var(--mute);box-shadow:none}
+.link,.pw button,.pill,.lang.sel,.qopt.sel,.dueBan button{color:var(--brandTx)}.pill.ok{color:var(--ok)}.pill.bad{color:var(--badTx)}
+.errTxt,.rv li.bad,.errbox,.badge.bad,.chip.bad,.tile.bad span,.tile.bad .ic,.dot.bad{color:var(--badTx)}.dot.bad{background:var(--badS)}
+.dueBan{color:var(--badTx);background:var(--badbg);border:1px solid color-mix(in srgb,var(--badTx) 40%,transparent)}
+.dueBan .dueic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--badTx) 14%,transparent);flex:none}.dueBan .dueic .ic{width:22px;height:22px}
+.hero{text-shadow:0 1px 2px rgba(10,40,90,.22)}.hero.eh{background:linear-gradient(160deg,#2A6FBF 0%,#1F8A8E 55%,#2B8F66 100%)}html[data-theme=dark] .hero.eh{background:linear-gradient(160deg,#245F9E 0%,#1E7679 55%,#27774F 100%)}
+.hero .chip,.hero .chip.ok,.hero .chip.warn,.hero .chip.bad{background:rgba(255,255,255,.24)}
+.kv,.kh,.ks,.lbl,.hint,.sub2,.refrow,.urow small,.urow2 small,.ev small,.flag small{color:var(--mute)}
+/* ระยะห่างจังหวะ 4/8 */
+.card{padding:20px;margin:16px 0}.card.slim{padding:16px 20px}.rep{padding:16px;margin:12px 0}.kpis{gap:12px}.tiles{gap:8px}.opts{gap:12px}.arealist{gap:8px}
+.view{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+h2.vt{margin:16px 2px 12px}.lbl{margin-bottom:8px}.cta{margin-top:16px}
+/* ขนาดแตะ ≥44px (ขยายพื้นที่กด ไม่เปลี่ยนรูปลักษณ์มาก) */
+.iconbtn{min-width:44px;height:44px}.datebtn{width:52px;height:52px}.fchip{min-height:44px;display:inline-flex;align-items:center}
+.seg3 button,.segc button{min-height:40px}.pw button{top:0;height:100%;padding:0 12px}.link{display:inline-block;padding:10px 6px;margin:6px 0}
+.pill{min-height:40px}.actgrid button{min-height:48px}.tabbar button{min-height:52px}.ev,.urow{min-height:48px}.more{width:52px;height:52px}
+.lbn button,.lbc .x{min-width:44px;min-height:44px}.camtools .ct{width:48px;height:48px}.cta.sm{min-height:44px}
+/* สถานะกด/โฟกัส/ปิดใช้งาน (ไม่ขยับเลย์เอาต์) */
+button,.inp,select,textarea,input[type=search]{transition:background-color .15s,box-shadow .15s,opacity .15s,filter .15s,border-color .15s}
+.cta:active,.ghost:active,.opt:active,.fchip:active,.iconbtn:active,.pill:active,.modcard:active,.tabbar button:active,.actgrid button:active,.lang:active,.qopt:active,.area:active{filter:brightness(.93);opacity:.92}
+:focus{outline:none}
+:focus-visible{outline:3px solid var(--brand2);outline-offset:2px;border-radius:inherit}
+.inp:focus-visible,select:focus-visible,textarea:focus-visible,input[type=search]:focus-visible{outline:none;box-shadow:var(--ring);border-color:var(--brand)}
+.inp:focus,select:focus,textarea:focus,input[type=search]:focus{box-shadow:var(--ring);border-color:var(--brand)}
+.inp{border:1.5px solid transparent}.inp::placeholder,textarea::placeholder{color:var(--mute);opacity:.8}
+button:disabled{opacity:.45}
+/* แถบเมนูล่าง */
+.tabbar{background:color-mix(in srgb,var(--surface) 90%,transparent);box-shadow:0 8px 28px rgba(28,52,96,.18);gap:6px}
+.tabbar button.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+/* แผ่นล่าง (sheet): มือจับ + เลื่อนขึ้นนุ่ม */
+.sheet{position:relative;padding-top:26px;box-shadow:0 -10px 40px rgba(20,40,80,.22)}
+.sheet:before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:5px;background:var(--line)}
+.sheet-bg{background:rgba(8,16,32,.52);animation:nfin .18s ease-out both}.sheet{animation:nsheet .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes nsheet{from{transform:translateY(24px);opacity:.6}}
+/* ตัวเลือกในหน้าตรวจ: สถานะเลือกชัดเจนด้วยไอคอนวงกลม ไม่ใช้สีอย่างเดียว */
+.opt{border-width:2px}.opt.sel{font-weight:600}.opt.sel .rd{box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}.opt.sel.isbad .rd{box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 20%,transparent)}
+.seg i{height:6px}.shutter:focus-visible{outline:3px solid #fff;outline-offset:4px}
+/* ผู้ใช้ตั้งลดการเคลื่อนไหว / ตัวอักษรใหญ่ */
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01ms!important;scroll-behavior:auto!important}.sheet,.sheet-bg{animation:none!important}}
+@media (max-width:359px){.tabbar button{min-width:64px;padding:8px 10px}.kv2{font-size:1.7rem}}
+@media (min-width:700px){.view{max-width:680px}.card{padding:24px}}
+.tabbar button span{white-space:nowrap}.tabbar button{padding:8px 12px;min-width:72px}
