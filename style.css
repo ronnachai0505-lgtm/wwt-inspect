@@ -1,5 +1,5 @@
-html[data-theme=light],:root{--bg:#F2F2F7;--surface:#fff;--surface2:#F2F2F7;--ink:#000;--mute:#6C6C70;--line:#D1D1D6;--brand:#007AFF;--brand2:#5AC8FA;--brandInk:#fff;--ok:#248A3D;--okbg:#E4F7E9;--warn:#C93400;--warnbg:#FFF1DC;--bad:#FF3B30;--badbg:#FFE5E3;--hero:linear-gradient(135deg,#0A7AFF,#5856D6);--r:20px;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06);color-scheme:light}
-html[data-theme=dark]{--bg:#000;--surface:#1C1C1E;--surface2:#2C2C2E;--ink:#fff;--mute:#98989F;--line:#38383A;--brand:#0A84FF;--brand2:#64D2FF;--brandInk:#fff;--ok:#30D158;--okbg:#0F2E1A;--warn:#FF9F0A;--warnbg:#33240A;--bad:#FF453A;--badbg:#36110F;--hero:linear-gradient(135deg,#0A84FF,#5E5CE6);--sh:0 0 0 .5px rgba(255,255,255,.06);color-scheme:dark}
+html[data-theme=light],:root{--bg:#F2F2F7;--surface:#fff;--surface2:#F2F2F7;--ink:#000;--mute:#6C6C70;--line:#D1D1D6;--brand:#5B9BE8;--brand2:#9CD3F5;--brandInk:#fff;--ok:#248A3D;--okbg:#E4F7E9;--warn:#C93400;--warnbg:#FFF1DC;--bad:#FF3B30;--badbg:#FFE5E3;--hero:linear-gradient(135deg,#6EA8EC,#8E8AE0);--heroInk:#fff;--r:20px;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06);color-scheme:light}
+html[data-theme=dark]{--bg:#000;--surface:#1C1C1E;--surface2:#2C2C2E;--ink:#fff;--mute:#98989F;--line:#38383A;--brand:#5C9EEA;--brand2:#8FD0F2;--brandInk:#fff;--ok:#30D158;--okbg:#0F2E1A;--warn:#FF9F0A;--warnbg:#33240A;--bad:#FF453A;--badbg:#36110F;--hero:linear-gradient(135deg,#4A82CC,#6D6AC4);--heroInk:#fff;--sh:0 0 0 .5px rgba(255,255,255,.06);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans Thai","Noto Sans Myanmar","Noto Sans SC",system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 body{min-height:100dvh;background:var(--bg)}
@@ -16,7 +16,7 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .card{background:var(--surface);border-radius:var(--r);padding:18px;margin:12px 0;box-shadow:var(--sh)}
 .card.slim{padding:14px 18px}
 .kv{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:.92rem}.kv span{display:flex;gap:8px;align-items:center;color:var(--mute)}
-.hero{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px;margin:10px 0;border-radius:28px;color:#fff;background:var(--hero);box-shadow:var(--sh);position:relative;overflow:hidden}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px;margin:10px 0;border-radius:28px;color:var(--heroInk);background:var(--hero);box-shadow:var(--sh);position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;right:-40px;bottom:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.12)}
 .hero .eyebrow{font-size:.8rem;opacity:.85;letter-spacing:.02em}.hero .sub{opacity:.9;margin-bottom:10px}
 .ring{width:92px;height:92px;flex:none;z-index:1}.ring circle{fill:none;stroke-width:8}.rb{stroke:rgba(255,255,255,.25)}.rf{stroke:#fff;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}.ring text{fill:#fff;font-weight:700;font-size:17px}
@@ -90,7 +90,7 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 
 /* iOS-style additions */
 .tr{display:flex;gap:8px;align-items:center}
-.avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;flex:none}.avatar.big{width:56px;height:56px;font-size:1.3rem}
+.avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand);color:var(--brandInk);font-weight:700;flex:none}.avatar.big{width:56px;height:56px;font-size:1.3rem}
 .iconbtn{width:40px;padding:0;justify-content:center}
 .authtop{display:flex;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
 .seg3,.segc{display:flex;background:var(--surface2);border-radius:12px;padding:3px;gap:2px}.seg3 button,.segc button{flex:1;padding:8px 14px;border-radius:10px;font-size:.88rem;color:var(--ink)}.seg3 button.on,.segc button.on{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.18);font-weight:600}

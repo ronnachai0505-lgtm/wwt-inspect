@@ -94,7 +94,7 @@ function sheetHTML() {
   if (sh === "user" && S.us) { const u = S.us; return bg(`<div class="pro"><div class="avatar big">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))} · ${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</small></div></div>
     <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
     ${u.role === "admin" ? `<button data-act="uset" data-r="staff">${esc(t("makeStaff"))}</button>` : `<button data-act="uset" data-r="admin">${esc(t("makeAdmin"))}</button>`}</div>
-    <div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
+    <button class="cta bad" data-act="udel">${esc(t("delUser"))}</button><div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
   if (sh === "adduser") return bg(`<h3>${esc(t("addUser"))}</h3>${field("f.code", t("code"), "text", t("codePh"))}${field("f.name", t("fullName"), "text")}${field("f.pwd", t("pwd"), "password")}${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="sheetclose">${esc(t("cancel"))}</button><button class="cta" data-act="newuser">${esc(t("save"))}</button></div>`);
   return "";
 }
@@ -334,6 +334,7 @@ document.addEventListener("click", async e => {
     // admin
     case "user": S.us = clean((S.adm.users || []).find(u => u.code === el.dataset.code)); S.sheet = "user"; S.f.newpwd = ""; S.err = ""; break;
     case "quick": await userSet({ code: el.dataset.code, status: el.dataset.s }); return;
+    case "udel": { if (!confirm(t("delUserQ").replace("{n}", S.us.name + " (" + S.us.code + ")"))) return; try { await B.adminUserDel(S.us.code); S.adm.users = (S.adm.users || []).filter(x => x.code !== S.us.code); S.err = ""; S.sheet = null; S.us = null; } catch (e) { S.err = errMsg(e.code); } render(); return; }
     case "uset": { const o = { code: S.us.code }; if (el.dataset.s) o.status = el.dataset.s; if (el.dataset.r) o.role = el.dataset.r; if (el.dataset.pw) { if (!S.f.newpwd || S.f.newpwd.length < 6) { S.err = t("eShort"); break; } o.password = S.f.newpwd; } await userSet(o, true); return; }
     case "addusersheet": S.f = { code: "", name: "", pwd: "" }; S.sheet = "adduser"; S.err = ""; break;
     case "newuser": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } await userSet({ code: f.code, name: f.name, password: f.pwd, create: true, status: "active" }, true); return; }

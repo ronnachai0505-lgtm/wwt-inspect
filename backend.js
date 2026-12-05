@@ -57,6 +57,7 @@ const Api = {
   },
   async adminUsers() { return (await call("admin_users", {})).users; },
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
+  async adminUserDel(code) { await call("admin_user_del", { code }); return code; },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}
 };
