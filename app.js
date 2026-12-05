@@ -247,7 +247,8 @@ function filtered() {
 }
 function photosHTML() {
   const F = S.F, a = curArea(), list = filtered(), per = F.code === "all" ? 8 : 24, shown = list.slice(0, per * F.page), pit = photoItems(a);
-  const chips = [["all", t("all")], ...pit.map(i => [i.p, L(i.t)])].map(([k, l]) => `<button class="fchip ${F.code === k ? "on" : ""}" data-act="fcode" data-v="${esc(k)}">${esc(l)}</button>`).join("");
+  const dchip = F.date ? `<button class="fchip on dateon" data-act="fdateclr" aria-label="${esc(t("close"))}">${ic("calendar", "s")}${esc(F.date.split("-").reverse().slice(0, 2).join("/"))}${ic("x", "s")}</button>` : "";
+  const chips = dchip + [["all", t("all")], ...pit.map(i => [i.p, L(i.t)])].map(([k, l]) => `<button class="fchip ${F.code === k ? "on" : ""}" data-act="fcode" data-v="${esc(k)}">${esc(l)}</button>`).join("");
   let body = "";
   if (!S.reports && !S.loadErr) body = `<div class="empty">${esc(t("loading"))}</div>`;
   else if (S.loadErr && !S.reports) body = errBox();
@@ -388,6 +389,7 @@ document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
   const a = el.dataset.act, v = el.dataset.v, W = S.W;
   switch (a) {
+    case "fdateclr": S.F.date = ""; S.F.page = 1; break;
     case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; if (v === "profile") B.pushOn().then(o => { if (S.pOn !== o) { S.pOn = o; if (S.sheet === "profile") render(); } }); break;
     case "pushon": { try { await B.pushEnable(S.lang); S.pOn = true; S.err = ""; S.note = t("notifSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "pushoff": { await B.pushDisable(); S.pOn = false; S.err = ""; S.note = ""; break; }
@@ -460,6 +462,7 @@ async function saveArea() {
   try { await B.areaSave(e); S.ed = null; S.err = ""; await loadAreas(); } catch (x) { S.err = errMsg(x.code); }
   render();
 }
+document.addEventListener("focusout", e => { const el = e.target; if (el.dataset && el.dataset.act === "fdate" && el.value !== S.F.date) { S.F.date = el.value; S.F.page = 1; render(); } });
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
@@ -470,6 +473,7 @@ document.addEventListener("change", e => {
 let ft = null;
 document.addEventListener("input", e => {
   const el = e.target;
+  if (el.dataset && el.dataset.act === "fdate" && !el.value && S.F.date) { S.F.date = ""; S.F.page = 1; render(); return; }
   if (el.dataset && el.dataset.bind) { let v = el.value; if (el.dataset.bind === "ed.target") v = +v; setPath(S, el.dataset.bind, v); return; }
   if (el.dataset && el.dataset.act === "ftext") { S.F.text = el.value; S.F.page = 1; clearTimeout(ft); ft = setTimeout(() => { render(); const i = $("q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
 });
