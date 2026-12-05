@@ -27,6 +27,13 @@ const add = {
     nm: "名称（泰语）", nmMy: "名称（缅语）", nmZh: "名称（中文）", roleT: "权限", statusT: "状态", sPending: "待审批", sActive: "使用中", sDisabled: "已停用" }
 };
 for (const l of ["th", "my", "zh"]) Object.assign(T[l], add[l]);
+const add3 = {
+  th: { tabLearn: "เรียนรู้", learnT: "บทเรียนและแบบทดสอบ", openLesson: "เปิดบทเรียน", takeQuiz: "ทำแบบทดสอบ", retake: "ทำอีกครั้ง", passed: "ผ่านแล้ว", notYet: "ยังไม่ผ่าน", bestSc: "คะแนนสูงสุด", noLessons: "ยังไม่มีบทเรียน", noUrl: "ยังไม่มีลิงก์บทเรียน", qOf: "ข้อ", submitQ: "ส่งคำตอบ", answerAll: "กรุณาตอบให้ครบทุกข้อ", youGot: "คุณได้", passNeed: "เกณฑ์ผ่าน", resPass: "ผ่านการทดสอบ", resFail: "ยังไม่ผ่าน ลองอีกครั้งได้", wrongT: "ข้อที่ตอบผิด (เฉลย)", back: "กลับ", learnAdm: "ผลการเรียนรู้ของพนักงาน", staffCol: "พนักงาน", passCnt: "ผ่าน", noRes: "ยังไม่มีผล", lessonsDone: "บทที่ผ่าน" },
+  my: { tabLearn: "သင်ယူရန်", learnT: "သင်ခန်းစာနှင့် စာမေးပွဲ", openLesson: "သင်ခန်းစာဖွင့်", takeQuiz: "စာမေးပွဲဖြေ", retake: "ထပ်ဖြေ", passed: "အောင်ပြီး", notYet: "မအောင်သေး", bestSc: "အမြင့်ဆုံးရမှတ်", noLessons: "သင်ခန်းစာ မရှိသေးပါ", noUrl: "သင်ခန်းစာလင့်ခ် မရှိသေးပါ", qOf: "ပုစ္ဆာ", submitQ: "အဖြေတင်", answerAll: "ပုစ္ဆာအားလုံး ဖြေပါ", youGot: "သင်ရမှတ်", passNeed: "အောင်မှတ်", resPass: "စာမေးပွဲ အောင်မြင်", resFail: "မအောင်သေးပါ ထပ်ဖြေနိုင်သည်", wrongT: "မှားသော ပုစ္ဆာများ (အဖြေမှန်)", back: "နောက်သို့", learnAdm: "ဝန်ထမ်းများ သင်ယူမှုရလဒ်", staffCol: "ဝန်ထမ်း", passCnt: "အောင်", noRes: "ရလဒ်မရှိသေး", lessonsDone: "အောင်သောသင်ခန်းစာ" },
+  zh: { tabLearn: "学习", learnT: "课程与测验", openLesson: "打开课程", takeQuiz: "参加测验", retake: "重新测验", passed: "已通过", notYet: "未通过", bestSc: "最高分", noLessons: "暂无课程", noUrl: "暂无课程链接", qOf: "第", submitQ: "提交答案", answerAll: "请回答所有题目", youGot: "你的得分", passNeed: "及格线", resPass: "测验通过", resFail: "未通过，可再试一次", wrongT: "答错的题目（正确答案）", back: "返回", learnAdm: "员工学习成绩", staffCol: "员工", passCnt: "通过", noRes: "暂无成绩", lessonsDone: "已通过课程" }
+};
+for (const l of ["th", "my", "zh"]) Object.assign(T[l], add3[l]);
+
 
 const L3 = (q, i) => ({ th: window.optLabels(q, "th")[i], my: window.optLabels(q, "my")[i], zh: window.optLabels(q, "zh")[i] });
 window.WWT_AREA = { id: "WWT", builtin: true, active: true, target: 2, ref: { lat: null, lng: null, radiusM: 150 },

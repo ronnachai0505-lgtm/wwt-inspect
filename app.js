@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const S = { lang: ls.get("lang") || "th", theme: ls.get("theme") || "auto", user: null, authView: "login", f: {}, err: "", busy: false, tab: "check", areas: [], areaId: "WWT", reports: null, loadErr: false, loadedAt: 0, gps: null, stream: null, W: null,
-  F: { text: "", date: "", code: "all", bad: false, page: 1 }, lb: null, sheet: null, pending: 0, adm: { users: null, err: "" }, ed: null, us: null };
+  F: { text: "", date: "", code: "all", bad: false, page: 1 }, lb: null, sheet: null, pending: 0, adm: { users: null, err: "" }, ed: null, us: null, ln: { data: null, err: "", quiz: null, res: null, ans: {}, adm: null } };
 const tt = () => T[S.lang], t = k => tt()[k] || T.th[k] || k;
 const LOCALE = { th: "th-TH", my: "my-MM", zh: "zh-CN" };
 const p2 = n => String(n).padStart(2, "0");
@@ -69,14 +69,36 @@ function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView
 async function afterLogin() { S.tab = "check"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
+
+// ---------- เรียนรู้ (OPL) ----------
+async function loadLearn() { try { S.ln.data = await B.learn(); S.ln.err = ""; } catch (e) { if (e.code === "auth") return forceLogout(); S.ln.err = errMsg(e.code); } if (isAdmin()) { try { S.ln.adm = await B.learnAdmin(); } catch (e) {} } if (S.tab === "learn" && !S.W) render(); }
+function learnHTML() {
+  const ln = S.ln, D = ln.data, err = ln.err ? `<div class="errbox">${esc(ln.err)}</div>` : "";
+  if (ln.res) { const r = ln.res; return `<h2 class="vt">${esc(t("learnT"))}</h2><section class="card"><div class="lres ${r.pass ? "ok" : "bad"}">${ic(r.pass ? "award" : "circle-alert")}<b>${esc(t(r.pass ? "resPass" : "resFail"))}</b><span>${esc(t("youGot"))} ${r.score}/${r.total} · ${esc(t("passNeed"))} ${r.passScore}</span></div>
+    ${r.wrong.length ? `<div class="lbl">${esc(t("wrongT"))}</div>${r.wrong.map(w => `<div class="qw"><b>${w.n}. ${esc(L(w.q))}</b>${w.correct ? `<small>✔ ${esc(L(w.correct))}</small>` : ""}</div>`).join("")}` : ""}
+    <button class="cta" data-act="lback">${esc(t("back"))}</button></section>`; }
+  if (ln.quiz) { const q = ln.quiz; if (q.loading) return `<h2 class="vt">${esc(t("learnT"))}</h2><div class="empty">${esc(t("loading"))}</div>`;
+    return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}${q.questions.map((x, i) => `<section class="card"><b>${i + 1}. ${esc(L(x.q))}</b>${x.opts.map(o => `<button class="qopt ${ln.ans[x.n] === o.k ? "sel" : ""}" data-act="lans" data-n="${x.n}" data-k="${o.k}">${esc(L(o))}</button>`).join("")}</section>`).join("")}
+    <button class="cta" data-act="lsubmit" ${S.busy ? "disabled" : ""}>${esc(t("submitQ"))}</button><button class="cta ghost" data-act="lback">${esc(t("back"))}</button>`; }
+  if (!D) return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}<div class="empty">${esc(t("loading"))}</div>`;
+  const areaOf = a => { const x = areaById(a); return x ? L(x.name) : a; };
+  const rows = D.lessons.filter(l => l.area === S.areaId || activeAreas().length < 2).map(l => { const m = D.mine[l.id];
+    return `<section class="card"><div class="sech"><h3>${l.order}. ${esc(L(l.title))}</h3>${m ? `<span class="badge ${m.passed ? "ok" : "warn"}">${esc(t(m.passed ? "passed" : "notYet"))}</span>` : ""}</div>
+    ${m ? `<small>${esc(t("bestSc"))} ${m.best}/${m.total}</small>` : ""}
+    <div class="actgrid"><button data-act="lopen" data-url="${esc(l.url)}" ${l.url ? "" : "disabled"}>${ic("external-link")}${esc(t(l.url ? "openLesson" : "noUrl"))}</button><button class="ok" data-act="lquiz" data-v="${esc(l.id)}">${esc(t(m ? "retake" : "takeQuiz"))}</button></div></section>`; }).join("");
+  let adm = ""; if (isAdmin() && S.ln.adm) { const A = S.ln.adm, ls2 = A.lessons.filter(l => l.area === S.areaId || activeAreas().length < 2);
+    adm = `<section class="card"><h3>${esc(t("learnAdm"))}</h3>${A.people.filter(p => p.acc !== "disabled").map(p => { const n = ls2.filter(l => p.res[l.id] && p.res[l.id].passed).length; return `<div class="urow2"><div><b>${esc(p.name || p.code)}</b><small>${esc(p.code)}</small></div><span class="badge ${n === ls2.length && n ? "ok" : n ? "warn" : "bad"}">${n}/${ls2.length}</span></div>`; }).join("") || `<div class="empty">${esc(t("noRes"))}</div>`}</section>`; }
+  return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}${rows || `<div class="empty">${esc(t("noLessons"))}</div>`}${adm}`;
+}
+
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
   const root = $("app");
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
-  const view = S.tab === "check" ? homeHTML() : S.tab === "photos" ? photosHTML() : S.tab === "dash" ? dashHTML() : adminHTML();
-  const tabs = [["check", "clipboard-check", "tabCheck"], ["photos", "images", "tabPhotos"], ["dash", "layout-dashboard", "tabDash"]]; if (isAdmin()) tabs.push(["admin", "settings", "tabAdmin"]);
+  const view = S.tab === "check" ? homeHTML() : S.tab === "photos" ? photosHTML() : S.tab === "dash" ? dashHTML() : S.tab === "learn" ? learnHTML() : adminHTML();
+  const tabs = [["check", "clipboard-check", "tabCheck"], ["photos", "images", "tabPhotos"], ["dash", "layout-dashboard", "tabDash"], ["learn", "graduation-cap", "tabLearn"]]; if (isAdmin()) tabs.push(["admin", "settings", "tabAdmin"]);
   root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
   <nav class="tabbar">${tabs.map(([k, i, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
@@ -307,7 +329,12 @@ document.addEventListener("click", async e => {
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
     case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
-    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v !== "check") load(); break;
+    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (v !== "check") load(); break;
+    case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
+    case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
+    case "lans": S.ln.ans[el.dataset.n] = el.dataset.k; break;
+    case "lsubmit": { const q = S.ln.quiz; if (!q || q.loading || S.busy) return; if (q.questions.some(x => !S.ln.ans[x.n])) { S.ln.err = t("answerAll"); break; } S.busy = true; S.ln.err = ""; render(); try { S.ln.res = await B.quizSubmit(q.lessonId, S.ln.ans); S.ln.quiz = null; loadLearn(); } catch (er) { S.ln.err = errMsg(er.code); } S.busy = false; break; }
+    case "lback": S.ln.quiz = null; S.ln.res = null; S.ln.err = ""; break;
     case "area": S.areaId = v; S.F = { text: "", date: "", code: "all", bad: false, page: 1 }; break;
     case "start": startWizard(); return;
     case "reset": await B.reset(); S.reports = null; S.user = null; S.authView = "login"; render(); return;

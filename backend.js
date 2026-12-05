@@ -58,6 +58,10 @@ const Api = {
   async adminUsers() { return (await call("admin_users", {})).users; },
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
   async adminUserDel(code) { await call("admin_user_del", { code }); return code; },
+  async learn() { return await call("learn", {}); },
+  async quizGet(lessonId) { return await call("quiz_get", { lessonId }); },
+  async quizSubmit(lessonId, answers) { return await call("quiz_submit", { lessonId, answers }); },
+  async learnAdmin() { return await call("learn_admin", {}); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}
 };
