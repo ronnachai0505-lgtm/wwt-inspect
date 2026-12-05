@@ -142,10 +142,13 @@ function hubHTML() {
 }
 function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
 
+// ความสูงจอจริง (iOS/Android เก่า-ใหม่) สำหรับหน้าตรวจแบบไม่ต้องเลื่อน
+const setVh = () => document.documentElement.style.setProperty("--vh", ((window.visualViewport ? visualViewport.height : innerHeight) * 0.01) + "px");
+setVh(); addEventListener("resize", setVh); addEventListener("orientationchange", () => setTimeout(setVh, 200)); if (window.visualViewport) visualViewport.addEventListener("resize", setVh);
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
-  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "") : SCENE_LOGIN); } }
+  const root = $("app"); document.body.classList.toggle("authpg", !S.user); document.body.classList.toggle("wiz", !!(S.user && S.W)); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "") : SCENE_LOGIN); } }
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);

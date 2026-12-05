@@ -219,3 +219,21 @@ html[data-theme=dark] .tt{background-image:linear-gradient(100deg,#fff 0%,#8FC0F
 .sf .lfy,.sf .hd>*,.msnp.s1 .pl,.msnp.s2 .pl,.msnp.s2 .pf,.msnp.s2 .pf2{transform:scale(1)!important}.msnp.s2 .pf,.msnp.s2 .pf2{opacity:1!important}
 .shine{display:none}.env .leaf{display:none}.env .f1{transform:translate(120px,128px)}.env .f2{transform:translate(230px,140px)}.env .bird{transform:translate(90px,22px)}.env .bird.b2{transform:translate(200px,34px)}
 .bd{transform:translate(120px,40px)}.bd.b2{transform:translate(230px,22px)}.bd.b3{transform:translate(60px,58px)}}
+
+/* ===== หน้าตรวจ (wizard): พอดีหน้าจอเดียว ไม่ต้องเลื่อน — ใช้ความสูงจริงของจอ (--vh จาก JS รองรับทุกรุ่น/ทุกระบบ) ===== */
+body.wiz{overflow:hidden}
+body.wiz #app{display:flex;flex-direction:column;height:calc(var(--vh,1vh) * 100);overflow:hidden}
+@supports (height:100dvh){body.wiz #app{height:100dvh}}
+body.wiz .wh,body.wiz .seg,body.wiz .wf{flex:none}
+body.wiz .wh{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:4px}
+body.wiz .seg{width:100%;padding-bottom:4px}
+body.wiz .view.wv{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:2px 16px 8px}
+body.wiz .wf{position:static;width:100%;padding:8px 16px calc(10px + env(safe-area-inset-bottom))}
+body.wiz .qh{margin:4px 2px 8px;flex:none}body.wiz .qi{width:42px;height:42px;border-radius:13px}body.wiz .qi .ic{width:22px;height:22px}body.wiz .qh h2{font-size:1.25rem;line-height:1.2}body.wiz .qh small{font-size:.8rem}
+body.wiz .opts{flex:none;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+body.wiz .opt{padding:12px 12px;border-radius:16px;font-size:.98rem;line-height:1.2}body.wiz .opt .rd{width:20px;height:20px;flex:none}
+body.wiz .cam{flex:1 1 0;min-height:150px;max-height:none;aspect-ratio:auto;margin-top:8px}
+body.wiz .hint{flex:none;margin:6px 2px 0;font-size:.8rem}
+body.wiz .ghost.wide{flex:none;margin-top:6px;padding:10px 12px}
+body.wiz .done{flex:1}
+@media (max-height:640px){body.wiz .hint{display:none}body.wiz .qh small{display:none}body.wiz .cam{min-height:120px}}
