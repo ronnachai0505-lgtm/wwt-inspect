@@ -113,8 +113,22 @@ function dueHTML() {
   return `<div class="dueBan" role="alert"><span>⏰</span><div><b>${esc(t("dueTitle"))}</b><small>${esc(t("dueMsg").replace("{s}", t(isM ? "shiftM" : "shiftN")).replace("{h}", String(hr).padStart(2, "0") + ":00"))}</small></div>${S.tab === "check" ? "" : `<button class="cta sm" data-act="tab" data-v="check">${esc(t("dueGo"))}</button>`}</div>`;
 }
 setInterval(() => { if (!S.user || S.W || S.sheet) return; if (!!dueStart() !== dueShown) render(); }, 60000);
+// ---------- กราฟฟิกโรงงาน (SVG วาดเอง ใช้สีจากธีม) ----------
+function factorySVG(cls = "") {
+  const win = (x, y, n = 4) => Array.from({ length: n }, (_, i) => `<rect class="fw${(i + x) % 3}" x="${x + i * 14}" y="${y}" width="8" height="9" rx="1.5"/>`).join("");
+  return `<svg class="fac ${cls}" viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <g class="smoke"><circle class="s1" cx="238" cy="38" r="7"/><circle class="s2" cx="244" cy="26" r="9"/><circle class="s3" cx="252" cy="12" r="11"/><circle class="s1 d" cx="276" cy="40" r="6"/><circle class="s2 d" cx="281" cy="29" r="8"/></g>
+  <g class="fb2"><rect x="230" y="44" width="16" height="62" rx="2"/><rect x="226" y="40" width="24" height="7" rx="2"/><rect x="270" y="50" width="14" height="56" rx="2"/><rect x="266" y="46" width="22" height="6" rx="2"/></g>
+  <g class="fb1"><path d="M96 106V58l30 -14v14l30 -14v14l30 -14v14l30 -14v62z"/><rect x="190" y="70" width="38" height="36"/></g>
+  <g class="fw">${win(104, 72)}${win(104, 88)}<rect class="fw0" x="198" y="82" width="20" height="24" rx="2"/></g>
+  <g class="tank"><rect x="14" y="70" width="62" height="36" rx="6"/><rect x="22" y="62" width="46" height="10" rx="4"/><rect x="300" y="74" width="44" height="32" rx="6"/><rect x="306" y="66" width="32" height="10" rx="4"/></g>
+  <g class="pipe"><path d="M76 92h20M284 96h16" /><rect x="40" y="52" width="3" height="12"/><rect x="316" y="56" width="3" height="12"/></g>
+  <path class="wv w1" d="M0 104 q15 -6 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v16H0z"/>
+  <path class="wv w2" d="M0 110 q15 -5 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v10H0z"/>
+</svg>`;
+}
 function hubHTML() {
-  return `${dueHTML()}<section class="hero"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div></section>
+  return `${dueHTML()}<section class="hero fh"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div>${factorySVG()}</section>
   ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
 }
 function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
@@ -159,7 +173,7 @@ function authHTML() {
   const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div></div>`;
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
-  return `${head}<div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
+  return `${head}<div class="authart">${factorySVG("big")}</div><div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
   <div class="card">${field("f.code", t("code"), "text", t("codePh"))}${su ? field("f.name", t("fullName"), "text") : ""}
   <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
   ${su ? `<label class="lbl">${esc(t("pwd2"))}</label><input class="inp" type="password" data-bind="f.pwd2" value="${esc(S.f.pwd2 || "")}" autocomplete="new-password">${field("f.adminCode", t("adminCode"), "password")}` : ""}
