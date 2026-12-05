@@ -127,6 +127,26 @@ function factorySVG(cls = "") {
   <path class="wv w2" d="M0 110 q15 -5 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v10H0z"/>
 </svg>`;
 }
+// ---------- ภาพพื้นหลัง: ผังโรงงานวาดแบบย่อ (อ้างอิงอาคารส้มลายแนวนอน หลังคาเทา อาคารขาวยาว โซลาร์ ทางเข้ากระจกโค้ง ต้นไม้ และอาคารบำบัด) ----------
+function plantSVG() {
+  const tree = (x, y, s = 1) => `<g class="tr" transform="translate(${x} ${y}) scale(${s})"><rect x="-1.5" y="-6" width="3" height="12" fill="#8A5A3C"/><circle cx="0" cy="-12" r="9" fill="#4DAA67"/><circle cx="-3" cy="-15" r="4" fill="#6CC285" opacity=".7"/></g>`;
+  const panels = Array.from({ length: 7 }, (_, i) => `<polygon points="${6 + i * 15},184 ${18 + i * 15},184 ${22 + i * 15},196 ${10 + i * 15},196" fill="#3F6FB5"/><path d="M${12 + i * 15} 184l4 12" stroke="#BBD3F2" stroke-width=".6"/>`).join("");
+  const car = (x, c) => `<g transform="translate(${x} 205)"><rect width="13" height="4.5" rx="1.5" fill="${c}"/><rect x="3" y="-2.5" width="7" height="3" rx="1" fill="${c}"/></g>`;
+  return `<svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<defs><pattern id="clad" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#F0A63A"/><rect y="2.6" width="4" height="1.1" fill="#D98E22"/></pattern><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CBE8FA"/><stop offset="1" stop-color="#7FB7E0"/></linearGradient></defs>
+<g class="cloud"><ellipse cx="70" cy="40" rx="30" ry="8" fill="#fff" opacity=".7"/><ellipse cx="92" cy="35" rx="18" ry="7" fill="#fff" opacity=".7"/><ellipse cx="300" cy="62" rx="34" ry="8" fill="#fff" opacity=".55"/><ellipse cx="322" cy="56" rx="18" ry="7" fill="#fff" opacity=".55"/></g>
+<g class="farb"><path d="M168 150l12-8h220v66H168z" fill="#F4F7FB"/><path d="M168 150l12-8h220" fill="none" stroke="#C9D3E0" stroke-width="1.2"/><rect x="250" y="134" width="30" height="9" fill="#E4EAF3"/><rect x="330" y="130" width="34" height="12" fill="#E4EAF3"/><path d="M168 168h232M168 186h232" stroke="#DDE4EE" stroke-width="1"/></g>
+<g class="solar">${panels}<path d="M0 198h118" stroke="#9AA7B8" stroke-width="2"/></g>
+<g class="orange"><rect x="128" y="150" width="130" height="58" fill="url(#clad)"/><path d="M122 150h142l-4 -9h-134z" fill="#DDE5EF"/><path d="M122 150h142" stroke="#B9C5D4" stroke-width="1.4"/><rect x="146" y="176" width="14" height="32" fill="#7A5420" opacity=".55"/><rect x="226" y="164" width="10" height="5" fill="#fff" opacity=".6"/></g>
+<g class="ent"><path d="M92 208v-52q4-14 24-14v66z" fill="url(#gl)"/><path d="M100 208v-48M108 208v-52" stroke="#fff" stroke-width="1.3" opacity=".8"/><rect x="84" y="140" width="36" height="5" rx="2" fill="#fff"/><circle cx="92" cy="130" r="7" fill="#E8573A"/><rect x="90.5" y="134" width="3" height="8" fill="#fff"/></g>
+<g class="orange2"><rect x="262" y="172" width="60" height="36" fill="url(#clad)"/><path d="M258 172h68l-3 -6h-62z" fill="#DDE5EF"/></g>
+<g class="wwt"><rect x="332" y="182" width="42" height="26" fill="url(#clad)"/><path d="M328 182h50l-2 -5h-46z" fill="#DDE5EF"/><path d="M340 177v-12h30v12" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M370 177l8 8" stroke="#fff" stroke-width="1.4"/><rect x="380" y="168" width="14" height="40" rx="4" fill="#E9EEF5"/><rect x="383" y="164" width="8" height="6" rx="2" fill="#CBD5E3"/><rect x="346" y="150" width="3" height="28" fill="#C3CDDB"/><g class="smoke"><circle class="a" cx="347.5" cy="148" r="4"/><circle class="b" cx="350" cy="140" r="5.5"/><circle class="c" cx="353" cy="130" r="7"/></g></g>
+<rect class="grass" x="0" y="206" width="400" height="30" fill="#6DB36F"/><rect x="0" y="212" width="400" height="9" fill="#B8C2CF" opacity=".75"/><path d="M0 216.5h400" stroke="#fff" stroke-width="1" stroke-dasharray="8 7" opacity=".7"/>
+${car(150, "#2D3E5C")}${car(172, "#C0392B")}${car(268, "#F1F4F8")}${car(290, "#2D3E5C")}
+${tree(12, 200)}${tree(34, 203, .85)}${tree(70, 202, .9)}${tree(132, 206, 1.1)}${tree(240, 207, 1)}${tree(316, 205, .85)}${tree(352, 207, 1.15)}${tree(392, 204, .95)}
+<path class="wave" d="M0 224q10 -3 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0V232H0z" fill="#7FB7E0" opacity=".5"/>
+</svg>`;
+}
 function hubHTML() {
   return `${dueHTML()}<section class="hero fh"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div>${factorySVG()}</section>
   ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
@@ -136,7 +156,7 @@ function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div 
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
-  const root = $("app");
+  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl && !bgEl.firstChild) { const p = plantSVG(), p2 = p.replace(/clad/g, "clad2").replace(/#gl/g, "#gl2").replace(/id="gl"/, 'id="gl2"'); bgEl.innerHTML = `<div class="pan">${p}${p2}</div>`; }
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);
@@ -173,7 +193,7 @@ function authHTML() {
   const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div></div>`;
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
-  return `${head}<div class="authart">${factorySVG("big")}</div><div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
+  return `${head}<div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
   <div class="card">${field("f.code", t("code"), "text", t("codePh"))}${su ? field("f.name", t("fullName"), "text") : ""}
   <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
   ${su ? `<label class="lbl">${esc(t("pwd2"))}</label><input class="inp" type="password" data-bind="f.pwd2" value="${esc(S.f.pwd2 || "")}" autocomplete="new-password">${field("f.adminCode", t("adminCode"), "password")}` : ""}
