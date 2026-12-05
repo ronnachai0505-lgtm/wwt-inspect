@@ -35,10 +35,11 @@ let flushing = false, curCode = null;
 const Api = {
   mode: "api",
   async init() {},
-  async restore() { if (!tok()) return null; try { const j = await call("me", {}); curCode = j.user.code; return j.user; } catch (e) { if (e.code === "auth") ls.del("tok"); return null; } },
+  cached() { try { return tok() ? JSON.parse(ls.get("usr") || "null") : null; } catch (e) { return null; } },
+  async restore() { if (!tok()) return null; try { const j = await call("me", {}); curCode = j.user.code; ls.set("usr", JSON.stringify(j.user)); return j.user; } catch (e) { if (e.code === "auth") { ls.del("tok"); ls.del("usr"); return null; } throw e; } },
   async signup(code, name, password, adminCode) { const j = await call("signup", { code, name, password, adminCode }, ""); return { status: j.status }; },
-  async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); curCode = j.user.code; return j.user; },
-  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
+  async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); ls.set("usr", JSON.stringify(j.user)); curCode = j.user.code; return j.user; },
+  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); ls.del("usr"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
   async areas() { return (await call("areas", {})).areas; },
   async submit(p) {
     try { return await call("submit", p); }

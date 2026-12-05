@@ -66,7 +66,7 @@ async function load(force) {
   S.pending = await B.pending(); if (!S.W) render();
 }
 function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
-async function afterLogin() { S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
+async function afterLogin(keepTab) { if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -112,6 +112,7 @@ function render() {
   const root = $("app");
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
+  ls.set("tab", S.tab);
   const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : adminHTML();
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
@@ -435,8 +436,15 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 if ("serviceWorker" in navigator && B.mode !== "demo") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 (async () => {
-  applyTheme(); await B.init(); startGPS(); render();
-  const u = await B.restore(); if (u) { S.user = u; await afterLogin(); } else render();
+  applyTheme(); await B.init(); startGPS(); if (!(B.cached && B.cached())) render();
+  const cu = B.cached && B.cached();
+  if (cu) {   // ล็อกอินค้างไว้: แสดงหน้าเดิมทันที แล้วตรวจกับเซิร์ฟเวอร์เบื้องหลัง
+    S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
+    try { const ac = JSON.parse(ls.get("areasCache") || "null"); if (ac && ac.length) S.areas = ac; } catch (e) {}
+    render();
+    try { const u = await B.restore(); if (u) { S.user = u; await afterLogin(true); if (S.tab === "learn") loadLearn(); } else forceLogout(); }
+    catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์ช้า: ใช้ข้อมูลที่จำไว้ต่อ */ S.pending = await B.pending().catch(() => 0); render(); }
+  } else { const u = await B.restore().catch(() => null); if (u) { S.user = u; await afterLogin(); } else render(); }
   setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
 })();
 window.__app = { S, load, render, startWizard };
