@@ -55,6 +55,7 @@ const Api = {
     for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => cache.set(ck(a), b)); }
     refs.forEach(r => { if (cache.has(ck(r))) out[r] = cache.get(ck(r)); }); return out;
   },
+  peek: (r, k) => cache.get((k || "t") + r),
   async adminUsers() { return (await call("admin_users", {})).users; },
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
   async adminUserDel(code) { await call("admin_user_del", { code }); return code; },

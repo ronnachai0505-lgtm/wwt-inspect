@@ -131,3 +131,5 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .modcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left}.modcard>div{flex:1}.modcard b{display:block;font-size:1.1rem}.modcard small{color:var(--mute)}
 .modcard .qi{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--brand) 18%,var(--surface));color:var(--brand)}
 .subnav{margin:6px 0 10px}
+
+.lbimg img.blur{filter:blur(6px);transform:scale(1.02)}

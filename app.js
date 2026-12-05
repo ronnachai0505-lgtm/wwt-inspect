@@ -233,7 +233,13 @@ function lightboxHTML() {
     <div class="lbm"><span class="badge ${bad ? "bad" : "ok"}">${esc(optLabel(it, r.a[it.k]))}</span><b>${esc(L(it.t))}</b><div>${fmtDT(r.ts)} · ${esc(r.emp)}</div>${r.dist != null ? `<small>${ic("map-pin", "s")}${esc(t("dist"))} ${r.dist} m</small>` : ""}${r.flags && r.flags.length ? `<small class="fl">${esc(r.flags.join(" · "))}</small>` : ""}</div>
     <div class="lbn"><button data-act="lbprev" ${i === 0 ? "disabled" : ""}>${ic("chevron-left")}</button><span>${i + 1} / ${Ls.length}</span><button data-act="lbnext" ${i === Ls.length - 1 ? "disabled" : ""}>${ic("chevron-right")}</button></div></div></div>`;
 }
-async function hydrateLightbox() { const it = lbList()[S.lb.i]; if (!it || !$("lbimg")) return; const ref = it.r.fid[it.it.p] || it.r.tid[it.it.p]; try { const m = await B.imgs([ref], "f"); if (S.lb && $("lbimg")) { $("lbimg").src = m[ref] || ""; const s = $("lbspin"); if (s) s.remove(); } } catch (e) {} }
+async function hydrateLightbox() {
+  const Ls = lbList(), i0 = S.lb.i, it = Ls[i0]; if (!it || !$("lbimg")) return;
+  const refOf = x => x.r.fid[x.it.p] || x.r.tid[x.it.p], ref = refOf(it), img = $("lbimg");
+  const pk = B.peek && (B.peek(ref, "m") || B.peek(ref, "t")); if (pk) { img.src = pk; img.classList.toggle("blur", !B.peek(ref, "m")); }
+  try { const m = await B.imgs([ref], "m"); if (S.lb && S.lb.i === i0 && $("lbimg") === img) { img.src = m[ref] || img.src; img.classList.remove("blur"); const s = $("lbspin"); if (s) s.remove(); } } catch (e) {}
+  [Ls[i0 + 1], Ls[i0 - 1]].forEach(x => { if (x) B.imgs([refOf(x)], "m").catch(() => {}); });
+}
 function lbMove(d) { const Ls = lbList(), n = S.lb.i + d; if (n < 0 || n >= Ls.length) return; S.lb = { id: Ls[n].r.id, p: Ls[n].it.p, i: n }; render(); }
 
 // ---------- แอดมิน ----------
