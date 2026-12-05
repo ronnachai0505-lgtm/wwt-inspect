@@ -49,7 +49,7 @@ const Api = {
     try { for (const o of await all("q")) { if (o.code !== curCode) continue; try { await call("submit", o.payload); await del("q", o.clientId); } catch (e) { if (e.code === "net" || e.code === "auth") break; await del("q", o.clientId); } } } finally { flushing = false; }
   },
   pending: () => count("q").catch(() => 0),
-  async summary() { return (await call("summary", { days: 14 })).reports; },
+  async summary() { return (await call("summary", { days: 60 })).reports; },
   async imgs(refs, k) {
     const kk = k || "t", ck = r => kk + r, need = refs.filter(r => !cache.has(ck(r))), out = {};
     for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => cache.set(ck(a), b)); }
