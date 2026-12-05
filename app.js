@@ -113,52 +113,15 @@ function dueHTML() {
   return `<div class="dueBan" role="alert"><span>⏰</span><div><b>${esc(t("dueTitle"))}</b><small>${esc(t("dueMsg").replace("{s}", t(isM ? "shiftM" : "shiftN")).replace("{h}", String(hr).padStart(2, "0") + ":00"))}</small></div>${S.tab === "check" ? "" : `<button class="cta sm" data-act="tab" data-v="check">${esc(t("dueGo"))}</button>`}</div>`;
 }
 setInterval(() => { if (!S.user || S.W || S.sheet) return; if (!!dueStart() !== dueShown) render(); }, 60000);
-// ---------- กราฟฟิกโรงงาน (SVG วาดเอง ใช้สีจากธีม) ----------
-function factorySVG(cls = "") {
-  const win = (x, y, n = 4) => Array.from({ length: n }, (_, i) => `<rect class="fw${(i + x) % 3}" x="${x + i * 14}" y="${y}" width="8" height="9" rx="1.5"/>`).join("");
-  return `<svg class="fac ${cls}" viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <g class="smoke"><circle class="s1" cx="238" cy="38" r="7"/><circle class="s2" cx="244" cy="26" r="9"/><circle class="s3" cx="252" cy="12" r="11"/><circle class="s1 d" cx="276" cy="40" r="6"/><circle class="s2 d" cx="281" cy="29" r="8"/></g>
-  <g class="fb2"><rect x="230" y="44" width="16" height="62" rx="2"/><rect x="226" y="40" width="24" height="7" rx="2"/><rect x="270" y="50" width="14" height="56" rx="2"/><rect x="266" y="46" width="22" height="6" rx="2"/></g>
-  <g class="fb1"><path d="M96 106V58l30 -14v14l30 -14v14l30 -14v14l30 -14v62z"/><rect x="190" y="70" width="38" height="36"/></g>
-  <g class="fw">${win(104, 72)}${win(104, 88)}<rect class="fw0" x="198" y="82" width="20" height="24" rx="2"/></g>
-  <g class="tank"><rect x="14" y="70" width="62" height="36" rx="6"/><rect x="22" y="62" width="46" height="10" rx="4"/><rect x="300" y="74" width="44" height="32" rx="6"/><rect x="306" y="66" width="32" height="10" rx="4"/></g>
-  <g class="pipe"><path d="M76 92h20M284 96h16" /><rect x="40" y="52" width="3" height="12"/><rect x="316" y="56" width="3" height="12"/></g>
-  <path class="wv w1" d="M0 104 q15 -6 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v16H0z"/>
-  <path class="wv w2" d="M0 110 q15 -5 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v10H0z"/>
-</svg>`;
-}
-// ---------- ภาพพื้นหลัง: อาคารสำนักงานหน้าโรงงาน (อ้างอิงรูปถ่ายจริง: ผนังขาว วงแหวนทองแดง กระจกสองชั้น โกดังส้ม สระสะท้อนเงา) ----------
-function plantSVG() {
-  const mull = (x0, x1, y0, y1, step = 9) => { let d = ""; for (let x = x0; x <= x1; x += step) d += `M${x} ${y0}V${y1}`; for (const y of [y0 + (y1 - y0) * .38, y0 + (y1 - y0) * .72]) d += `M${x0} ${y}H${x1}`; return `<path d="${d}" stroke="#2E4A6B" stroke-width=".7" opacity=".7" fill="none"/>`; };
-  const palm = (x, h) => `<g><path d="M${x} 186q1.5 ${-h / 2} 0 ${-h}" stroke="#7A5A3A" stroke-width="2.2" fill="none"/><g fill="#3F9D5E"><path d="M${x} ${186 - h}q-14 -4 -20 6q10 -4 20 -2z"/><path d="M${x} ${186 - h}q14 -4 20 6q-10 -4 -20 -2z"/><path d="M${x} ${186 - h}q-8 -12 -16 -10q10 0 16 8z"/><path d="M${x} ${186 - h}q8 -12 16 -10q-10 0 -16 8z"/><path d="M${x} ${186 - h}q0 -14 0 -14q3 6 0 14z"/></g></g>`;
-  return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-<defs><pattern id="pc-clad" width="4" height="3.2" patternUnits="userSpaceOnUse"><rect width="4" height="3.2" fill="#F2A93C"/><rect y="2" width="4" height="1.1" fill="#D68A1F"/></pattern>
-<linearGradient id="pc-gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9D6F3"/><stop offset="1" stop-color="#5B9AD0"/></linearGradient>
-<linearGradient id="pc-wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FC4EA"/><stop offset="1" stop-color="#4C8CC4"/></linearGradient>
-<clipPath id="pc-pool"><rect x="0" y="190" width="400" height="50"/></clipPath>
-<clipPath id="pc-ring"><circle cx="200" cy="118" r="21"/></clipPath>
-<g id="pc-bld">
- <rect x="0" y="92" width="72" height="96" fill="url(#pc-clad)"/><rect x="-2" y="88" width="76" height="5" fill="#E7ECF3"/>
- <rect x="0" y="112" width="170" height="76" fill="url(#pc-gl)"/>${mull(0, 170, 112, 186)}
- <rect x="0" y="104" width="170" height="8" fill="#fff"/><rect x="0" y="111" width="170" height="1.4" fill="#C9D3E0"/>
- <rect x="232" y="112" width="168" height="76" fill="url(#pc-gl)"/>${mull(232, 400, 112, 186)}
- <rect x="232" y="104" width="168" height="8" fill="#fff"/><rect x="232" y="111" width="168" height="1.4" fill="#C9D3E0"/>
- <rect x="248" y="158" width="152" height="7" fill="#C8642E"/><rect x="292" y="158" width="38" height="28" fill="none" stroke="#C8642E" stroke-width="5"/><rect x="36" y="150" width="28" height="36" fill="none" stroke="#C8642E" stroke-width="4"/>
- <rect x="168" y="40" width="64" height="148" fill="#FBFBF8"/><path d="M232 40l16 14v134h-16z" fill="#D9D8D2"/><path d="M232 40l16 14h-16z" fill="#BDBCB5"/>
- <circle cx="200" cy="118" r="21" fill="url(#pc-gl)"/><g clip-path="url(#pc-ring)">${mull(180, 220, 96, 140, 7)}<rect x="176" y="126" width="48" height="4" fill="#C8642E"/></g><circle cx="200" cy="118" r="23" fill="none" stroke="#C8642E" stroke-width="5"/>
- <g transform="translate(214 62)"><path d="M0 -9c5 -3 11 2 9 8c3 1 4 6 1 9c-3 4 -9 5 -12 1c-4 -3 -6 -9 -3 -13c1 -3 3 -4 5 -5z" fill="#D8252B"/><circle cx="7" cy="2" r="2" fill="#fff"/></g>
- <rect x="168" y="186" width="64" height="2" fill="#E5E4DE"/>
- ${palm(84, 46)}${palm(96, 36)}<circle cx="16" cy="184" r="7" fill="#3F9D5E"/><circle cx="130" cy="185" r="6" fill="#4DAA67"/><circle cx="148" cy="185" r="5" fill="#3F9D5E"/><circle cx="270" cy="185" r="6" fill="#4DAA67"/><circle cx="360" cy="185" r="7" fill="#3F9D5E"/>
-</g></defs>
-<g class="cloud"><ellipse cx="60" cy="38" rx="32" ry="8" fill="#fff" opacity=".75"/><ellipse cx="84" cy="32" rx="19" ry="7" fill="#fff" opacity=".75"/><ellipse cx="310" cy="52" rx="36" ry="8" fill="#fff" opacity=".6"/><ellipse cx="334" cy="46" rx="20" ry="7" fill="#fff" opacity=".6"/></g>
-<path d="M30 118A170 120 0 0 1 380 100" fill="none" stroke="#F6B26B" stroke-width="3" opacity=".22"/><path d="M36 118A164 114 0 0 1 374 102" fill="none" stroke="#9ED8A3" stroke-width="2.4" opacity=".2"/>
-<use href="#pc-bld"/>
-<rect x="0" y="186" width="400" height="5" fill="#74B876"/>
-<g clip-path="url(#pc-pool)"><rect x="0" y="190" width="400" height="50" fill="url(#pc-wt)"/><use href="#pc-bld" transform="translate(0 378) scale(1 -1)" opacity=".42"/><g class="rip"><path d="M0 204h400M0 216h400M0 228h400" stroke="#fff" stroke-width="1.4" stroke-dasharray="26 14" opacity=".35"/></g></g>
-</svg>`;
+// ---------- ภารกิจกะ: ต้นไม้โตตามจำนวนครั้งที่ตรวจในกะนี้ (ข้อมูลจริงจาก S.reports) ----------
+function missionHTML() {
+  const sh = shiftNow(), tg = C.TARGET_PER_SHIFT || 2, n = S.reports ? S.reports.filter(r => r.ts >= sh.start && r.ts < sh.end).length : 0;
+  const st = n >= tg ? "s2" : n > 0 ? "s1" : "s0", left = Math.max(0, tg - n), pct = Math.min(100, Math.round(n / tg * 100));
+  return `<section class="msn" aria-label="${esc(t("misT"))}"><div class="msnp ${st}">${SCENE_PLANT}</div><div class="mt"><small>${esc(t(sh.id === "morning" ? "misM" : "misN"))}</small><b>${esc(t("misCnt").replace("{n}", n).replace("{t}", tg))}</b><span>${esc(left ? t("misLeft").replace("{k}", left) : t("misDone"))}</span><div class="msbar"><i style="width:${pct}%"></i></div></div></section>`;
 }
 function hubHTML() {
-  return `${dueHTML()}<section class="hero fh"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div>${factorySVG()}</section>
+  return `${dueHTML()}<section class="hero fh eh"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("envTag"))}</div><div class="chips">${chipsHTML()}</div></div>${SCENE_HOME}</section>
+  ${missionHTML()}
   ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
 }
 function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
@@ -166,7 +129,7 @@ function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div 
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
-  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl && !bgEl.firstChild) { const p = plantSVG(), p2 = p.replace(/pc-(\w+)/g, "pc2-$1"); bgEl.innerHTML = `<div class="pan">${p}${p2}</div>`; }
+  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : SCENE_LOGIN; } }
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);
@@ -203,7 +166,7 @@ function authHTML() {
   const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div></div>`;
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
-  return `${head}<div class="auth"><span class="logo xl">${ic("droplets")}</span><h1>${esc(t("app"))}</h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
+  return `${head}<div class="auth"><h1><span class="tt">${esc(t("app"))}</span><svg class="uw" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5q12.5 -8 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0" fill="none" stroke="#5B9BE8" stroke-width="2.4" stroke-linecap="round"/></svg></h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
   <div class="card">${field("f.code", t("code"), "text", t("codePh"))}${su ? field("f.name", t("fullName"), "text") : ""}
   <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
   ${su ? `<label class="lbl">${esc(t("pwd2"))}</label><input class="inp" type="password" data-bind="f.pwd2" value="${esc(S.f.pwd2 || "")}" autocomplete="new-password">${field("f.adminCode", t("adminCode"), "password")}` : ""}
