@@ -65,6 +65,8 @@ async function load(force) {
   try { S.reports = await B.summary(); S.loadErr = false; S.loadedAt = Date.now(); } catch (e) { if (e.code === "auth") return forceLogout(); S.loadErr = true; }
   S.pending = await B.pending(); if (!S.W) render();
 }
+function dailyCheck() { if (S.user && B.expired && B.expired()) { B.logout().catch(() => {}); forceLogout(); } }
+setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
 function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
 async function afterLogin(keepTab) { if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
