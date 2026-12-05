@@ -145,6 +145,10 @@ function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div 
 // ความสูงจอจริง (iOS/Android เก่า-ใหม่) สำหรับหน้าตรวจแบบไม่ต้องเลื่อน
 const setVh = () => document.documentElement.style.setProperty("--vh", ((window.visualViewport ? visualViewport.height : innerHeight) * 0.01) + "px");
 setVh(); addEventListener("resize", setVh); addEventListener("orientationchange", () => setTimeout(setVh, 200)); if (window.visualViewport) visualViewport.addEventListener("resize", setVh);
+// หยุดแอนิเมชันตกแต่งเมื่อไม่มีการแตะ 30 วินาที (ลดการวาดซ้ำ/แบตเตอรี่); แตะ/พิมพ์แล้วเล่นต่อ
+let calmT; const calm = on => { document.documentElement.classList.toggle("calm", on); document.querySelectorAll("#bg svg").forEach(v => { try { on ? v.pauseAnimations() : v.unpauseAnimations(); } catch (e) {} }); };
+const wake = () => { calm(false); clearTimeout(calmT); calmT = setTimeout(() => calm(true), 30000); };
+["pointerdown", "keydown", "touchstart"].forEach(ev => addEventListener(ev, wake, { passive: true })); document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); }); wake();
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
