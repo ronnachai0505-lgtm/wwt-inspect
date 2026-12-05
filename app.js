@@ -17,7 +17,7 @@ const L = o => (o && (o[S.lang] || o.th || o.my || o.zh)) || "";
 const isAdmin = () => S.user && S.user.role === "admin";
 
 // ---------- ธีม (iOS) ----------
-function themeNow() { if (S.theme === "light" || S.theme === "dark") return S.theme; const h = new Date().getHours(); return h >= 8 && h < 20 ? "light" : "dark"; }
+function themeNow() { if (S.theme === "light" || S.theme === "dark") return S.theme; const h = new Date().getHours(); return h >= 6 && h < 18 ? "light" : "dark"; }
 function applyTheme() {
   const th = themeNow(); document.documentElement.dataset.theme = th;
   let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); } m.content = th === "dark" ? "#000000" : "#F2F2F7";
@@ -310,7 +310,7 @@ async function openCam() {
   catch (e) { if (S.W) { S.W.camErr = true; render(); } }
 }
 // ไฟฉาย (Android Chrome รองรับ; iOS Safari ไม่รองรับ → ใช้ปุ่ม "กล้องเครื่อง (แฟลช)" แทน) + โหมดกลางคืน (เร่งความสว่างซอฟต์แวร์ ทั้ง iPhone/Android)
-const nightAuto = () => { const h = new Date().getHours(); return h < 8 || h >= 20; };
+const nightAuto = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
 async function camCaps() {
   const tr = S.stream && S.stream.getVideoTracks()[0]; S.torchOK = false; if (!tr) return;
   try { const c = tr.getCapabilities ? tr.getCapabilities() : {}; S.torchOK = !!c.torch; const adv = {}; if (c.exposureMode && c.exposureMode.includes("continuous")) adv.exposureMode = "continuous"; if (c.exposureCompensation) adv.exposureCompensation = Math.min(c.exposureCompensation.max, c.exposureCompensation.min + (c.exposureCompensation.max - c.exposureCompensation.min) * 0.75); if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] }); } catch (e) {}
