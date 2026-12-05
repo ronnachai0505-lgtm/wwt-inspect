@@ -54,7 +54,7 @@ function chipsHTML() {
 function paintChips() { document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
 
 // ---------- โหลดข้อมูล ----------
-const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet" }[c]) : t("eServer"));
+const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c]) : t("eServer"));
 async function loadAreas() {
   try { S.areas = (await B.areas()).map(x => x.id === "WWT" ? { ...clean(window.WWT_AREA), ref: x.ref || window.WWT_AREA.ref, target: x.target || 2 } : x); ls.set("areasCache", JSON.stringify(S.areas)); } catch (e) { if (e.code === "auth") return forceLogout(); try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (x) { S.areas = []; } }
   if (!S.areas.length) S.areas = [window.WWT_AREA];
@@ -142,6 +142,7 @@ function sheetHTML() {
     <div class="lbl">${esc(t("themeT"))}</div><div class="segc">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([k, l]) => `<button class="${S.theme === k ? "on" : ""}" data-act="settheme" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>
     <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div>
     <div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.myemail" placeholder="name@gmail.com" value="${esc(S.f.myemail != null ? S.f.myemail : (S.user.email || ""))}"><button class="cta sm" data-act="setmail">${esc(t("save"))}</button></div><small class="hint">${esc(t("emailHint"))}</small>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}${S.note ? `<p class="okTxt">${esc(S.note)}</p>` : ""}
+    <div class="lbl">${esc(t("notifT"))}</div>${B.pushSupported() ? (S.pOn ? `<p class="okTxt">✔ ${esc(t("notifOn"))}</p><div class="rowin"><button class="cta sm" data-act="pushtest">${esc(t("notifTest"))}</button><button class="cta sm" data-act="pushoff">${esc(t("notifOff"))}</button></div>` : `<button class="cta sm" data-act="pushon">${esc(t("notifEnable"))}</button>`) : `<small class="hint">${esc(t("notifNo"))}</small>`}
     <button class="cta bad" data-act="logout">${ic("x")}${esc(t("logout"))}</button>`);
   if (sh === "user" && S.us) { const u = S.us; return bg(`<div class="pro"><div class="avatar big">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))} · ${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</small></div></div>
     <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
@@ -361,7 +362,10 @@ document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
   const a = el.dataset.act, v = el.dataset.v, W = S.W;
   switch (a) {
-    case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; break;
+    case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; if (v === "profile") B.pushOn().then(o => { if (S.pOn !== o) { S.pOn = o; if (S.sheet === "profile") render(); } }); break;
+    case "pushon": { try { await B.pushEnable(S.lang); S.pOn = true; S.err = ""; S.note = t("notifSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
+    case "pushoff": { await B.pushDisable(); S.pOn = false; S.err = ""; S.note = ""; break; }
+    case "pushtest": { try { const r = await B.pushTest(); S.err = ""; S.note = r.some(c => c === 201) ? t("notifSent") : t("notifFail"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "setmail": { try { const u = await B.setEmail((S.f.myemail != null ? S.f.myemail : (S.user.email || "")).trim()); S.user = { ...S.user, ...u }; S.f.myemail = u.email; S.err = ""; S.note = t("emailSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "sheetclose": if (el.classList.contains("sheet-bg") && e.target.closest("[data-stop]")) return; S.sheet = null; S.us = null; break;
     case "setlang": S.lang = v; ls.set("lang", v); S.sheet = null; break;

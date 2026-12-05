@@ -35,6 +35,12 @@ async function call(action, body, token) {
   catch (e) { fail("net"); } finally { clearTimeout(to); }
   if (!j.ok) fail(j.error || "server"); return j;
 }
+// ---- แจ้งเตือนในแอป ----
+const pdb = () => new Promise((ok, no) => { const r = indexedDB.open("wwt-push", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const pput = async (k, v) => { const d = await pdb(); return new Promise((ok, no) => { const q = d.transaction("kv", "readwrite").objectStore("kv").put(v, k); q.onsuccess = () => ok(); q.onerror = () => no(q.error); }); };
+const u8 = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const regP = () => navigator.serviceWorker.ready;
 let flushing = false, curCode = null;
 const Api = {
   mode: "api",
@@ -44,7 +50,7 @@ const Api = {
   async restore() { if (!tok()) return null; if (expired()) { dropLocal(); return null; } try { const j = await call("me", {}); curCode = j.user.code; ls.set("usr", JSON.stringify(j.user)); return j.user; } catch (e) { if (e.code === "auth") { ls.del("tok"); ls.del("usr"); return null; } throw e; } },
   async signup(code, name, password, adminCode) { const j = await call("signup", { code, name, password, adminCode }, ""); return { status: j.status }; },
   async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); ls.set("usr", JSON.stringify(j.user)); curCode = j.user.code; return j.user; },
-  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); ls.del("usr"); ls.del("lat"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
+  async logout() { try { await Api.pushDisable(); } catch (e) {} try { await call("logout", {}); } catch (e) {} ls.del("tok"); ls.del("usr"); ls.del("lat"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
   async areas() { return (await call("areas", {})).areas; },
   async submit(p) {
     try { return await call("submit", p); }
@@ -71,6 +77,19 @@ const Api = {
   async quizGet(lessonId) { return await call("quiz_get", { lessonId }); },
   async quizSubmit(lessonId, answers) { return await call("quiz_submit", { lessonId, answers }); },
   async setEmail(email) { const j = await call("set_email", { email }); ls.set("usr", JSON.stringify(j.user)); return j.user; },
+  pushSupported: pushOk,
+  async pushOn() { if (!pushOk()) return false; try { const s = await (await regP()).pushManager.getSubscription(); return !!s && Notification.permission === "granted" && !!ls.get("pdk"); } catch (e) { return false; } },
+  async pushEnable(lang) {
+    if (!pushOk()) fail("nopush");
+    if (await Notification.requestPermission() !== "granted") fail("pdenied");
+    const reg = await regP(), key = (await call("push_key", {})).key; let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    let dk = ls.get("pdk"); if (!dk) { dk = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); ls.set("pdk", dk); }
+    await pput("api", C.API_URL); await pput("devKey", dk);
+    await call("push_sub", { sub: sub.toJSON(), devKey: dk, lang });
+  },
+  async pushDisable() { try { const dk = ls.get("pdk"); if (dk) await call("push_unsub", { devKey: dk }); const s = await (await regP()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} ls.del("pdk"); },
+  async pushTest() { return (await call("push_test", {})).sent; },
   async learnAdmin() { return await call("learn_admin", {}); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}
