@@ -224,6 +224,12 @@ async function hydrateThumbs() {
   const q = Object.keys(byRef), apply = m => Object.keys(m).forEach(r => (byRef[r] || []).forEach(e => { if (e.isConnected && m[r]) { e.src = m[r]; e.classList.add("in"); } }));
   const worker = async () => { while (q.length) { const part = q.splice(0, 4); try { apply(await B.imgs(part, "t")); } catch (e) {} } };
   await Promise.all([worker(), worker(), worker()]);
+  prefetchMed();
+}
+let pfBusy = false;
+async function prefetchMed() {
+  if (pfBusy || S.tab !== "photos") return; pfBusy = true;
+  try { const q = lbList().slice(0, 10).map(x => x.r.fid[x.it.p] || x.r.tid[x.it.p]).filter(Boolean); const w = async () => { while (q.length && S.tab === "photos") { try { await B.imgs([q.shift()], "m"); } catch (e) {} } }; await Promise.all([w(), w()]); } finally { pfBusy = false; }
 }
 function lbList() { const a = curArea(), pit = photoItems(a), out = []; filtered().forEach(r => { (S.F.code === "all" ? pit : pit.filter(i => i.p === S.F.code)).forEach(it => { if (r.tid && r.tid[it.p]) out.push({ r, it }); }); }); return out; }
 function lightboxHTML() {
@@ -238,7 +244,7 @@ async function hydrateLightbox() {
   const refOf = x => x.r.fid[x.it.p] || x.r.tid[x.it.p], ref = refOf(it), img = $("lbimg");
   const pk = B.peek && (B.peek(ref, "m") || B.peek(ref, "t")); if (pk) { img.src = pk; img.classList.toggle("blur", !B.peek(ref, "m")); }
   try { const m = await B.imgs([ref], "m"); if (S.lb && S.lb.i === i0 && $("lbimg") === img) { img.src = m[ref] || img.src; img.classList.remove("blur"); const s = $("lbspin"); if (s) s.remove(); } } catch (e) {}
-  [Ls[i0 + 1], Ls[i0 - 1]].forEach(x => { if (x) B.imgs([refOf(x)], "m").catch(() => {}); });
+  [Ls[i0 + 1], Ls[i0 - 1], Ls[i0 + 2], Ls[i0 + 3]].forEach(x => { if (x) B.imgs([refOf(x)], "m").catch(() => {}); });
 }
 function lbMove(d) { const Ls = lbList(), n = S.lb.i + d; if (n < 0 || n >= Ls.length) return; S.lb = { id: Ls[n].r.id, p: Ls[n].it.p, i: n }; render(); }
 
