@@ -37,8 +37,8 @@ const repsOfArea = () => (S.reports || []).filter(r => (r.area || "WWT") === cur
 
 function shiftNow() {
   const n = new Date(), h = n.getHours(), s = new Date(n); s.setMinutes(0, 0, 0);
-  if (h >= 20) s.setHours(20); else if (h >= 8) s.setHours(8); else { s.setDate(s.getDate() - 1); s.setHours(20); }
-  return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 8 && h < 20) ? "morning" : "night" };
+  if (h >= 19) s.setHours(19); else if (h >= 7) s.setHours(7); else { s.setDate(s.getDate() - 1); s.setHours(19); }
+  return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 7 && h < 19) ? "morning" : "night" };
 }
 
 // ---------- GPS / เครือข่าย ----------
@@ -103,10 +103,10 @@ const MODS = [
 ];
 const mods = () => MODS.filter(m => !m.admin || isAdmin());
 // ---------- แจ้งเตือนในแอป: กะเริ่มแล้ว 1 ชม. ยังไม่มีการตรวจ ----------
-const SHIFT = { m: 8, n: 20 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
+const SHIFT = { m: 7, n: 19 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
 function shiftStartMs(now = Date.now()) { const l = now + 7 * 36e5, day = Math.floor(l / 864e5) * 864e5, hr = (l - day) / 36e5; const s = hr >= SHIFT.m && hr < SHIFT.n ? day + SHIFT.m * 36e5 : (hr >= SHIFT.n ? day : day - 864e5) + SHIFT.n * 36e5; return s - 7 * 36e5; }
 let dueShown = false;
-function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st = shiftStartMs(); return Date.now() >= st + 36e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
+function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st = shiftStartMs(); return Date.now() >= st + 72e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
 function dueHTML() {
   const st = dueStart(); dueShown = !!st; if (!st) return "";
   const hr = Math.floor((((st + 7 * 36e5) % 864e5) / 36e5)), isM = hr === SHIFT.m;
