@@ -66,7 +66,7 @@ async function load(force) {
   S.pending = await B.pending(); if (!S.W) render();
 }
 function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
-async function afterLogin() { S.tab = "check"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
+async function afterLogin() { S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -91,17 +91,32 @@ function learnHTML() {
   return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}${rows || `<div class="empty">${esc(t("noLessons"))}</div>`}${adm}`;
 }
 
+
+// ---------- หมวดงาน (เพิ่มหมวดใหม่ได้ที่นี่) ----------
+const INSPECT_TABS = ["check", "photos", "dash"];
+const MODS = [
+  { id: "inspect", tab: "check", icon: "clipboard-check", l: "modInspect", d: "modInspectD", on: tb => INSPECT_TABS.includes(tb) },
+  { id: "learn", tab: "learn", icon: "graduation-cap", l: "modLearn", d: "modLearnD", on: tb => tb === "learn" },
+  { id: "admin", tab: "admin", icon: "settings", l: "modAdmin", d: "modAdminD", on: tb => tb === "admin", admin: true }
+];
+const mods = () => MODS.filter(m => !m.admin || isAdmin());
+function hubHTML() {
+  return `<section class="hero"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("pickMod"))}</div><div class="chips">${chipsHTML()}</div></div></section>
+  ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
+}
+function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
+
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
   const root = $("app");
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
-  const view = S.tab === "check" ? homeHTML() : S.tab === "photos" ? photosHTML() : S.tab === "dash" ? dashHTML() : S.tab === "learn" ? learnHTML() : adminHTML();
-  const tabs = [["check", "clipboard-check", "tabCheck"], ["photos", "images", "tabPhotos"], ["dash", "layout-dashboard", "tabDash"], ["learn", "graduation-cap", "tabLearn"]]; if (isAdmin()) tabs.push(["admin", "settings", "tabAdmin"]);
+  const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : adminHTML();
+  const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
-  <nav class="tabbar">${tabs.map(([k, i, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
+  <nav class="tabbar">${tabs.map(([k, i, l, on]) => `<button class="${on() ? "on" : ""}" data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
   ${sheetHTML()}${S.lb ? lightboxHTML() : ""}`;
   if (S.tab === "photos") hydrateThumbs(); if (S.lb) hydrateLightbox();
 }
@@ -329,7 +344,7 @@ document.addEventListener("click", async e => {
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
     case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
-    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (v !== "check") load(); break;
+    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
     case "lans": S.ln.ans[el.dataset.n] = el.dataset.k; break;

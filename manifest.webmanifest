@@ -1,6 +1,6 @@
 {
-  "name": "WWT Inspection",
-  "short_name": "WWT ตรวจบ่อ",
+  "name": "แผนกระบบบำบัด",
+  "short_name": "ระบบบำบัด",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -127,3 +127,7 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .lres{display:grid;justify-items:center;gap:6px;text-align:center;padding:10px}.lres.ok b{color:var(--ok)}.lres.bad b{color:var(--bad)}
 .qw{padding:8px 0;border-top:1px solid var(--line)}.qw small{display:block;color:var(--ok);margin-top:2px}
 .cta.ghost{background:transparent;color:var(--mute);box-shadow:none}
+
+.modcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left}.modcard>div{flex:1}.modcard b{display:block;font-size:1.1rem}.modcard small{color:var(--mute)}
+.modcard .qi{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--brand) 18%,var(--surface));color:var(--brand)}
+.subnav{margin:6px 0 10px}
