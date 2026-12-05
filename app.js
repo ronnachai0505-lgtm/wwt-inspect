@@ -459,7 +459,12 @@ document.addEventListener("touchstart", e => { if (S.lb) tx = e.touches[0].clien
 document.addEventListener("touchend", e => { if (S.lb && tx != null) { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) lbMove(dx < 0 ? 1 : -1); } tx = null; }, { passive: true });
 addEventListener("online", () => { B.flush().then(() => load(true)); paintChips(); }); addEventListener("offline", paintChips);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.W && S.W.phase === "step" && !S.stream && !S.W.camErr && S.W.items[S.W.i].p) openCam(); });
-if ("serviceWorker" in navigator && B.mode !== "demo") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && B.mode !== "demo") {
+  const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
+  // เวอร์ชันใหม่เข้าคุมแล้ว → รีโหลดให้เองหนึ่งครั้ง (ไม่รีโหลดถ้ากำลังตรวจ/เปิดหน้าต่างค้าง)
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadCtl || reloaded || S.W || S.sheet || document.querySelector("video")) return; reloaded = true; location.reload(); });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 
 (async () => {
   applyTheme(); await B.init(); startGPS(); if (!(B.cached && B.cached())) render();
