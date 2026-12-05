@@ -24,9 +24,10 @@ const mergeWwt = ov => { const a = WWT(); if (ov) { if (ov.ref) a.ref = ov.ref; 
 // ---------- Api (Apps Script) ----------
 const cache = new Map();
 const tok = () => ls.get("tok");
-// รีเซ็ตล็อกอินทุกวัน 07:00 (เวลาเครื่อง): ถ้าล็อกอินก่อนรอบ 07:00 ล่าสุด ถือว่าหมดอายุ
-const cutoff = () => { const d = new Date(); d.setHours(7, 0, 0, 0); if (Date.now() < d.getTime()) d.setDate(d.getDate() - 1); return d.getTime(); };
-const expired = () => { if (!tok()) return false; let t = +ls.get("lat"); if (!t) { t = Date.now(); ls.set("lat", String(t)); } return t < cutoff(); };
+// หมดอายุตามบัตร: เซิร์ฟเวอร์ตั้งให้หมดทุก 07:00 (UTC+7) — อ่านเวลาจากบัตรเอง
+const tokExp = () => { try { const t = tok(); return t ? Number(atob(t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")).split("|")[1]) : 0; } catch (e) { return 0; } };
+const expired = () => !!tok() && tokExp() < Date.now();
+const dropLocal = () => { ls.del("tok"); ls.del("usr"); ls.del("lat"); };
 async function call(action, body, token) {
   if (!C.API_URL) fail("net");
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 120000); let j;
@@ -38,11 +39,11 @@ let flushing = false, curCode = null;
 const Api = {
   mode: "api",
   async init() {},
-  expired,
+  expired, dropLocal,
   cached() { try { return tok() && !expired() ? JSON.parse(ls.get("usr") || "null") : null; } catch (e) { return null; } },
-  async restore() { if (!tok()) return null; if (expired()) { ls.del("tok"); ls.del("usr"); ls.del("lat"); return null; } try { const j = await call("me", {}); curCode = j.user.code; ls.set("usr", JSON.stringify(j.user)); return j.user; } catch (e) { if (e.code === "auth") { ls.del("tok"); ls.del("usr"); return null; } throw e; } },
+  async restore() { if (!tok()) return null; if (expired()) { dropLocal(); return null; } try { const j = await call("me", {}); curCode = j.user.code; ls.set("usr", JSON.stringify(j.user)); return j.user; } catch (e) { if (e.code === "auth") { ls.del("tok"); ls.del("usr"); return null; } throw e; } },
   async signup(code, name, password, adminCode) { const j = await call("signup", { code, name, password, adminCode }, ""); return { status: j.status }; },
-  async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); ls.set("usr", JSON.stringify(j.user)); ls.set("lat", String(Date.now())); curCode = j.user.code; return j.user; },
+  async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); ls.set("usr", JSON.stringify(j.user)); curCode = j.user.code; return j.user; },
   async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); ls.del("usr"); ls.del("lat"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
   async areas() { return (await call("areas", {})).areas; },
   async submit(p) {
