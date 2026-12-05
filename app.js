@@ -68,12 +68,28 @@ async function load(force) {
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
 function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
-async function afterLogin(keepTab) { if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); }
+async function afterLogin(keepTab) { if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
 // ---------- เรียนรู้ (OPL) ----------
-async function loadLearn() { try { S.ln.data = await B.learn(); S.ln.err = ""; } catch (e) { if (e.code === "auth") return forceLogout(); S.ln.err = errMsg(e.code); } if (isAdmin()) { try { S.ln.adm = await B.learnAdmin(); } catch (e) {} } if (S.tab === "learn" && !S.W) render(); }
+// โหลดเร็ว: โชว์ข้อมูลที่จำไว้ทันที (stale-while-revalidate), ดึงล่วงหน้าหลังล็อกอิน, เตรียมข้อสอบไว้ในเครื่อง
+const quizCache = {}; let lnBusy = false, lnFor = "";
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function lnCacheLoad() {
+  if (!S.user) return; const c = S.user.code;
+  if (lnFor !== c) { lnFor = c; S.ln.data = null; S.ln.adm = null; for (const k in quizCache) delete quizCache[k]; try { const d = JSON.parse(ls.get("ln:" + c) || "null"); if (d) S.ln.data = d; } catch (e) {} }
+}
+async function prefetchQuizzes() { const D = S.ln.data; if (!D || !navigator.onLine) return; for (const l of D.lessons) { if (quizCache[l.id] || !S.user) continue; try { quizCache[l.id] = await B.quizGet(l.id); } catch (e) { if (e.code === "auth") return; } } }
+async function loadLearn() {
+  lnCacheLoad(); if (lnBusy || !S.user) return; lnBusy = true;
+  try { S.ln.data = await B.learn(); S.ln.err = ""; ls.set("ln:" + S.user.code, JSON.stringify(S.ln.data)); }
+  catch (e) { if (e.code === "auth") { lnBusy = false; return forceLogout(); } if (!S.ln.data) S.ln.err = errMsg(e.code); }
+  lnBusy = false;
+  const show = () => { if (S.tab === "learn" && !S.W && !S.sheet && !S.ln.quiz && !S.ln.res) render(); };
+  show(); prefetchQuizzes();
+  if (isAdmin()) { try { S.ln.adm = await B.learnAdmin(); show(); } catch (e) {} }
+}
 function learnHTML() {
   const ln = S.ln, D = ln.data, err = ln.err ? `<div class="errbox">${esc(ln.err)}</div>` : "";
   if (ln.res) { const r = ln.res; return `<h2 class="vt">${esc(t("learnT"))}</h2><section class="card"><div class="lres ${r.pass ? "ok" : "bad"}">${ic(r.pass ? "award" : "circle-alert")}<b>${esc(t(r.pass ? "resPass" : "resFail"))}</b><span>${esc(t("youGot"))} ${r.score}/${r.total} · ${esc(t("passNeed"))} ${r.passScore}</span></div>
@@ -385,7 +401,7 @@ document.addEventListener("click", async e => {
     case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
-    case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
+    case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
     case "lans": S.ln.ans[el.dataset.n] = el.dataset.k; break;
     case "lsubmit": { const q = S.ln.quiz; if (!q || q.loading || S.busy) return; if (q.questions.some(x => !S.ln.ans[x.n])) { S.ln.err = t("answerAll"); break; } S.busy = true; S.ln.err = ""; render(); try { S.ln.res = await B.quizSubmit(q.lessonId, S.ln.ans); S.ln.quiz = null; loadLearn(); } catch (er) { S.ln.err = errMsg(er.code); } S.busy = false; break; }
     case "lback": S.ln.quiz = null; S.ln.res = null; S.ln.err = ""; break;
