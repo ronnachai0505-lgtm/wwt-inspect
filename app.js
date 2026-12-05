@@ -17,7 +17,7 @@ const L = o => (o && (o[S.lang] || o.th || o.my || o.zh)) || "";
 const isAdmin = () => S.user && S.user.role === "admin";
 
 // ---------- ธีม (iOS) ----------
-function themeNow() { if (S.theme === "light" || S.theme === "dark") return S.theme; const h = new Date().getHours(); return h >= 6 && h < 18 ? "light" : "dark"; }
+function themeNow() { if (S.theme === "light" || S.theme === "dark") return S.theme; const h = new Date().getHours(); return h >= 8 && h < 20 ? "light" : "dark"; }
 function applyTheme() {
   const th = themeNow(); document.documentElement.dataset.theme = th;
   let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); } m.content = th === "dark" ? "#000000" : "#F2F2F7";
@@ -37,8 +37,8 @@ const repsOfArea = () => (S.reports || []).filter(r => (r.area || "WWT") === cur
 
 function shiftNow() {
   const n = new Date(), h = n.getHours(), s = new Date(n); s.setMinutes(0, 0, 0);
-  if (h >= 18) s.setHours(18); else if (h >= 6) s.setHours(6); else { s.setDate(s.getDate() - 1); s.setHours(18); }
-  return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 6 && h < 18) ? "morning" : "night" };
+  if (h >= 20) s.setHours(20); else if (h >= 8) s.setHours(8); else { s.setDate(s.getDate() - 1); s.setHours(20); }
+  return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 8 && h < 20) ? "morning" : "night" };
 }
 
 // ---------- GPS / เครือข่าย ----------
@@ -103,7 +103,7 @@ const MODS = [
 ];
 const mods = () => MODS.filter(m => !m.admin || isAdmin());
 // ---------- แจ้งเตือนในแอป: กะเริ่มแล้ว 1 ชม. ยังไม่มีการตรวจ ----------
-const SHIFT = { m: 6, n: 18 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
+const SHIFT = { m: 8, n: 20 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
 function shiftStartMs(now = Date.now()) { const l = now + 7 * 36e5, day = Math.floor(l / 864e5) * 864e5, hr = (l - day) / 36e5; const s = hr >= SHIFT.m && hr < SHIFT.n ? day + SHIFT.m * 36e5 : (hr >= SHIFT.n ? day : day - 864e5) + SHIFT.n * 36e5; return s - 7 * 36e5; }
 let dueShown = false;
 function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st = shiftStartMs(); return Date.now() >= st + 36e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
@@ -310,7 +310,7 @@ async function openCam() {
   catch (e) { if (S.W) { S.W.camErr = true; render(); } }
 }
 // ไฟฉาย (Android Chrome รองรับ; iOS Safari ไม่รองรับ → ใช้ปุ่ม "กล้องเครื่อง (แฟลช)" แทน) + โหมดกลางคืน (เร่งความสว่างซอฟต์แวร์ ทั้ง iPhone/Android)
-const nightAuto = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
+const nightAuto = () => { const h = new Date().getHours(); return h < 8 || h >= 20; };
 async function camCaps() {
   const tr = S.stream && S.stream.getVideoTracks()[0]; S.torchOK = false; if (!tr) return;
   try { const c = tr.getCapabilities ? tr.getCapabilities() : {}; S.torchOK = !!c.torch; const adv = {}; if (c.exposureMode && c.exposureMode.includes("continuous")) adv.exposureMode = "continuous"; if (c.exposureCompensation) adv.exposureCompensation = Math.min(c.exposureCompensation.max, c.exposureCompensation.min + (c.exposureCompensation.max - c.exposureCompensation.min) * 0.75); if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] }); } catch (e) {}
