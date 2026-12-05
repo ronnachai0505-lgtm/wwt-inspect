@@ -38,7 +38,7 @@ const Api = {
   async restore() { if (!tok()) return null; try { const j = await call("me", {}); curCode = j.user.code; return j.user; } catch (e) { if (e.code === "auth") ls.del("tok"); return null; } },
   async signup(code, name, password, adminCode) { const j = await call("signup", { code, name, password, adminCode }, ""); return { status: j.status }; },
   async login(code, password) { const j = await call("login", { code, password }, ""); ls.set("tok", j.token); curCode = j.user.code; return j.user; },
-  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); curCode = null; cache.clear(); },
+  async logout() { try { await call("logout", {}); } catch (e) {} ls.del("tok"); curCode = null; cache.clear(); clear("imgs").catch(() => {}); },
   async areas() { return (await call("areas", {})).areas; },
   async submit(p) {
     try { return await call("submit", p); }
@@ -51,8 +51,10 @@ const Api = {
   pending: () => count("q").catch(() => 0),
   async summary() { return (await call("summary", { days: 60 })).reports; },
   async imgs(refs, k) {
-    const kk = k || "t", ck = r => kk + r, need = refs.filter(r => !cache.has(ck(r))), out = {};
-    for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => cache.set(ck(a), b)); }
+    const kk = k || "t", ck = r => kk + r, out = {};
+    if (kk === "t") for (const r of refs) if (!cache.has(ck(r))) { try { const o = await get("imgs", ck(r)); if (o && o.data) cache.set(ck(r), o.data); } catch (e) {} }
+    const need = refs.filter(r => !cache.has(ck(r)));
+    for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => { cache.set(ck(a), b); if (kk === "t") put("imgs", { ref: ck(a), data: b }).catch(() => {}); }); }
     refs.forEach(r => { if (cache.has(ck(r))) out[r] = cache.get(ck(r)); }); return out;
   },
   peek: (r, k) => cache.get((k || "t") + r),
