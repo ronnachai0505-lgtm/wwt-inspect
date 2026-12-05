@@ -183,8 +183,10 @@ function photosHTML() {
   ${body}${shown.length < list.length ? `<button class="more" data-act="more">+</button>` : ""}`;
 }
 async function hydrateThumbs() {
-  const els = [...document.querySelectorAll("img[data-ref]")], refs = [...new Set(els.map(e => e.dataset.ref))];
-  try { const m = await B.imgs(refs, "t"); els.forEach(e => { if (m[e.dataset.ref]) { e.src = m[e.dataset.ref]; e.classList.add("in"); } }); } catch (e) {}
+  const byRef = {}; document.querySelectorAll("img[data-ref]").forEach(e => { (byRef[e.dataset.ref] = byRef[e.dataset.ref] || []).push(e); });
+  const q = Object.keys(byRef), apply = m => Object.keys(m).forEach(r => (byRef[r] || []).forEach(e => { if (e.isConnected && m[r]) { e.src = m[r]; e.classList.add("in"); } }));
+  const worker = async () => { while (q.length) { const part = q.splice(0, 4); try { apply(await B.imgs(part, "t")); } catch (e) {} } };
+  await Promise.all([worker(), worker(), worker()]);
 }
 function lbList() { const a = curArea(), pit = photoItems(a), out = []; filtered().forEach(r => { (S.F.code === "all" ? pit : pit.filter(i => i.p === S.F.code)).forEach(it => { if (r.tid && r.tid[it.p]) out.push({ r, it }); }); }); return out; }
 function lightboxHTML() {
