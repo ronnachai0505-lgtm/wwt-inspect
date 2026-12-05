@@ -127,24 +127,34 @@ function factorySVG(cls = "") {
   <path class="wv w2" d="M0 110 q15 -5 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v10H0z"/>
 </svg>`;
 }
-// ---------- ภาพพื้นหลัง: ผังโรงงานวาดแบบย่อ (อ้างอิงอาคารส้มลายแนวนอน หลังคาเทา อาคารขาวยาว โซลาร์ ทางเข้ากระจกโค้ง ต้นไม้ และอาคารบำบัด) ----------
+// ---------- ภาพพื้นหลัง: อาคารสำนักงานหน้าโรงงาน (อ้างอิงรูปถ่ายจริง: ผนังขาว วงแหวนทองแดง กระจกสองชั้น โกดังส้ม สระสะท้อนเงา) ----------
 function plantSVG() {
-  const tree = (x, y, s = 1) => `<g class="tr" transform="translate(${x} ${y}) scale(${s})"><rect x="-1.5" y="-6" width="3" height="12" fill="#8A5A3C"/><circle cx="0" cy="-12" r="9" fill="#4DAA67"/><circle cx="-3" cy="-15" r="4" fill="#6CC285" opacity=".7"/></g>`;
-  const panels = Array.from({ length: 7 }, (_, i) => `<polygon points="${6 + i * 15},184 ${18 + i * 15},184 ${22 + i * 15},196 ${10 + i * 15},196" fill="#3F6FB5"/><path d="M${12 + i * 15} 184l4 12" stroke="#BBD3F2" stroke-width=".6"/>`).join("");
-  const car = (x, c) => `<g transform="translate(${x} 205)"><rect width="13" height="4.5" rx="1.5" fill="${c}"/><rect x="3" y="-2.5" width="7" height="3" rx="1" fill="${c}"/></g>`;
-  return `<svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-<defs><pattern id="clad" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#F0A63A"/><rect y="2.6" width="4" height="1.1" fill="#D98E22"/></pattern><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CBE8FA"/><stop offset="1" stop-color="#7FB7E0"/></linearGradient></defs>
-<g class="cloud"><ellipse cx="70" cy="40" rx="30" ry="8" fill="#fff" opacity=".7"/><ellipse cx="92" cy="35" rx="18" ry="7" fill="#fff" opacity=".7"/><ellipse cx="300" cy="62" rx="34" ry="8" fill="#fff" opacity=".55"/><ellipse cx="322" cy="56" rx="18" ry="7" fill="#fff" opacity=".55"/></g>
-<g class="farb"><path d="M168 150l12-8h220v66H168z" fill="#F4F7FB"/><path d="M168 150l12-8h220" fill="none" stroke="#C9D3E0" stroke-width="1.2"/><rect x="250" y="134" width="30" height="9" fill="#E4EAF3"/><rect x="330" y="130" width="34" height="12" fill="#E4EAF3"/><path d="M168 168h232M168 186h232" stroke="#DDE4EE" stroke-width="1"/></g>
-<g class="solar">${panels}<path d="M0 198h118" stroke="#9AA7B8" stroke-width="2"/></g>
-<g class="orange"><rect x="128" y="150" width="130" height="58" fill="url(#clad)"/><path d="M122 150h142l-4 -9h-134z" fill="#DDE5EF"/><path d="M122 150h142" stroke="#B9C5D4" stroke-width="1.4"/><rect x="146" y="176" width="14" height="32" fill="#7A5420" opacity=".55"/><rect x="226" y="164" width="10" height="5" fill="#fff" opacity=".6"/></g>
-<g class="ent"><path d="M92 208v-52q4-14 24-14v66z" fill="url(#gl)"/><path d="M100 208v-48M108 208v-52" stroke="#fff" stroke-width="1.3" opacity=".8"/><rect x="84" y="140" width="36" height="5" rx="2" fill="#fff"/><circle cx="92" cy="130" r="7" fill="#E8573A"/><rect x="90.5" y="134" width="3" height="8" fill="#fff"/></g>
-<g class="orange2"><rect x="262" y="172" width="60" height="36" fill="url(#clad)"/><path d="M258 172h68l-3 -6h-62z" fill="#DDE5EF"/></g>
-<g class="wwt"><rect x="332" y="182" width="42" height="26" fill="url(#clad)"/><path d="M328 182h50l-2 -5h-46z" fill="#DDE5EF"/><path d="M340 177v-12h30v12" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M370 177l8 8" stroke="#fff" stroke-width="1.4"/><rect x="380" y="168" width="14" height="40" rx="4" fill="#E9EEF5"/><rect x="383" y="164" width="8" height="6" rx="2" fill="#CBD5E3"/><rect x="346" y="150" width="3" height="28" fill="#C3CDDB"/><g class="smoke"><circle class="a" cx="347.5" cy="148" r="4"/><circle class="b" cx="350" cy="140" r="5.5"/><circle class="c" cx="353" cy="130" r="7"/></g></g>
-<rect class="grass" x="0" y="206" width="400" height="30" fill="#6DB36F"/><rect x="0" y="212" width="400" height="9" fill="#B8C2CF" opacity=".75"/><path d="M0 216.5h400" stroke="#fff" stroke-width="1" stroke-dasharray="8 7" opacity=".7"/>
-${car(150, "#2D3E5C")}${car(172, "#C0392B")}${car(268, "#F1F4F8")}${car(290, "#2D3E5C")}
-${tree(12, 200)}${tree(34, 203, .85)}${tree(70, 202, .9)}${tree(132, 206, 1.1)}${tree(240, 207, 1)}${tree(316, 205, .85)}${tree(352, 207, 1.15)}${tree(392, 204, .95)}
-<path class="wave" d="M0 224q10 -3 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0V232H0z" fill="#7FB7E0" opacity=".5"/>
+  const mull = (x0, x1, y0, y1, step = 9) => { let d = ""; for (let x = x0; x <= x1; x += step) d += `M${x} ${y0}V${y1}`; for (const y of [y0 + (y1 - y0) * .38, y0 + (y1 - y0) * .72]) d += `M${x0} ${y}H${x1}`; return `<path d="${d}" stroke="#2E4A6B" stroke-width=".7" opacity=".7" fill="none"/>`; };
+  const palm = (x, h) => `<g><path d="M${x} 186q1.5 ${-h / 2} 0 ${-h}" stroke="#7A5A3A" stroke-width="2.2" fill="none"/><g fill="#3F9D5E"><path d="M${x} ${186 - h}q-14 -4 -20 6q10 -4 20 -2z"/><path d="M${x} ${186 - h}q14 -4 20 6q-10 -4 -20 -2z"/><path d="M${x} ${186 - h}q-8 -12 -16 -10q10 0 16 8z"/><path d="M${x} ${186 - h}q8 -12 16 -10q-10 0 -16 8z"/><path d="M${x} ${186 - h}q0 -14 0 -14q3 6 0 14z"/></g></g>`;
+  return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<defs><pattern id="pc-clad" width="4" height="3.2" patternUnits="userSpaceOnUse"><rect width="4" height="3.2" fill="#F2A93C"/><rect y="2" width="4" height="1.1" fill="#D68A1F"/></pattern>
+<linearGradient id="pc-gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A9D6F3"/><stop offset="1" stop-color="#5B9AD0"/></linearGradient>
+<linearGradient id="pc-wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FC4EA"/><stop offset="1" stop-color="#4C8CC4"/></linearGradient>
+<clipPath id="pc-pool"><rect x="0" y="190" width="400" height="50"/></clipPath>
+<clipPath id="pc-ring"><circle cx="200" cy="118" r="21"/></clipPath>
+<g id="pc-bld">
+ <rect x="0" y="92" width="72" height="96" fill="url(#pc-clad)"/><rect x="-2" y="88" width="76" height="5" fill="#E7ECF3"/>
+ <rect x="0" y="112" width="170" height="76" fill="url(#pc-gl)"/>${mull(0, 170, 112, 186)}
+ <rect x="0" y="104" width="170" height="8" fill="#fff"/><rect x="0" y="111" width="170" height="1.4" fill="#C9D3E0"/>
+ <rect x="232" y="112" width="168" height="76" fill="url(#pc-gl)"/>${mull(232, 400, 112, 186)}
+ <rect x="232" y="104" width="168" height="8" fill="#fff"/><rect x="232" y="111" width="168" height="1.4" fill="#C9D3E0"/>
+ <rect x="248" y="158" width="152" height="7" fill="#C8642E"/><rect x="292" y="158" width="38" height="28" fill="none" stroke="#C8642E" stroke-width="5"/><rect x="36" y="150" width="28" height="36" fill="none" stroke="#C8642E" stroke-width="4"/>
+ <rect x="168" y="40" width="64" height="148" fill="#FBFBF8"/><path d="M232 40l16 14v134h-16z" fill="#D9D8D2"/><path d="M232 40l16 14h-16z" fill="#BDBCB5"/>
+ <circle cx="200" cy="118" r="21" fill="url(#pc-gl)"/><g clip-path="url(#pc-ring)">${mull(180, 220, 96, 140, 7)}<rect x="176" y="126" width="48" height="4" fill="#C8642E"/></g><circle cx="200" cy="118" r="23" fill="none" stroke="#C8642E" stroke-width="5"/>
+ <g transform="translate(214 62)"><path d="M0 -9c5 -3 11 2 9 8c3 1 4 6 1 9c-3 4 -9 5 -12 1c-4 -3 -6 -9 -3 -13c1 -3 3 -4 5 -5z" fill="#D8252B"/><circle cx="7" cy="2" r="2" fill="#fff"/></g>
+ <rect x="168" y="186" width="64" height="2" fill="#E5E4DE"/>
+ ${palm(84, 46)}${palm(96, 36)}<circle cx="16" cy="184" r="7" fill="#3F9D5E"/><circle cx="130" cy="185" r="6" fill="#4DAA67"/><circle cx="148" cy="185" r="5" fill="#3F9D5E"/><circle cx="270" cy="185" r="6" fill="#4DAA67"/><circle cx="360" cy="185" r="7" fill="#3F9D5E"/>
+</g></defs>
+<g class="cloud"><ellipse cx="60" cy="38" rx="32" ry="8" fill="#fff" opacity=".75"/><ellipse cx="84" cy="32" rx="19" ry="7" fill="#fff" opacity=".75"/><ellipse cx="310" cy="52" rx="36" ry="8" fill="#fff" opacity=".6"/><ellipse cx="334" cy="46" rx="20" ry="7" fill="#fff" opacity=".6"/></g>
+<path d="M30 118A170 120 0 0 1 380 100" fill="none" stroke="#F6B26B" stroke-width="3" opacity=".22"/><path d="M36 118A164 114 0 0 1 374 102" fill="none" stroke="#9ED8A3" stroke-width="2.4" opacity=".2"/>
+<use href="#pc-bld"/>
+<rect x="0" y="186" width="400" height="5" fill="#74B876"/>
+<g clip-path="url(#pc-pool)"><rect x="0" y="190" width="400" height="50" fill="url(#pc-wt)"/><use href="#pc-bld" transform="translate(0 378) scale(1 -1)" opacity=".42"/><g class="rip"><path d="M0 204h400M0 216h400M0 228h400" stroke="#fff" stroke-width="1.4" stroke-dasharray="26 14" opacity=".35"/></g></g>
 </svg>`;
 }
 function hubHTML() {
@@ -156,7 +166,7 @@ function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div 
 // ---------- วาดหน้า ----------
 function render() {
   document.documentElement.lang = S.lang; applyTheme();
-  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl && !bgEl.firstChild) { const p = plantSVG(), p2 = p.replace(/clad/g, "clad2").replace(/#gl/g, "#gl2").replace(/id="gl"/, 'id="gl2"'); bgEl.innerHTML = `<div class="pan">${p}${p2}</div>`; }
+  const root = $("app"); document.body.classList.toggle("authpg", !S.user); const bgEl = $("bg"); if (bgEl && !bgEl.firstChild) { const p = plantSVG(), p2 = p.replace(/pc-(\w+)/g, "pc2-$1"); bgEl.innerHTML = `<div class="pan">${p}${p2}</div>`; }
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);

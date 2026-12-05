@@ -161,3 +161,6 @@ html[data-theme=dark] #bg svg{filter:brightness(.55) saturate(.9)}html[data-them
 #bg{overflow:hidden;height:clamp(220px,34vh,320px)}body.authpg #bg{height:clamp(250px,40vh,380px)}
 #bg .pan{display:flex;height:100%;width:max-content;animation:pan 120s linear infinite}#bg svg{width:auto;height:100%;flex:none}
 @keyframes pan{to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){#bg .pan{animation:none}}
+
+#bg .rip{animation:rip 6s linear infinite}@keyframes rip{to{transform:translateX(-40px)}}@media (prefers-reduced-motion:reduce){#bg .rip{animation:none}}
+#bg{height:clamp(190px,25vh,260px)}body.authpg #bg{height:clamp(200px,29vh,280px)}
