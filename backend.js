@@ -91,6 +91,9 @@ const Api = {
   async pushDisable() { try { const dk = ls.get("pdk"); if (dk) await call("push_unsub", { devKey: dk }); const s = await (await regP()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} ls.del("pdk"); },
   async pushTest() { return (await call("push_test", {})).sent; },
   async learnAdmin() { return await call("learn_admin", {}); },
+  // ข้อมูลระบบบำบัด (ชีทบันทึกประจำวัน): อ่าน = ทุกคนที่ล็อกอิน, บันทึก = ผู้ดูแล; ไม่เข้าคิวออฟไลน์ (กันค่าเก่าทับค่าใหม่)
+  async wwtDay(date) { return await call("wwt_day", date ? { date } : {}); },
+  async wwtSave(date, v) { return await call("wwt_save", { date, v }); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}
 };

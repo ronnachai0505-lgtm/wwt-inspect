@@ -114,6 +114,7 @@ function learnHTML() {
 const INSPECT_TABS = ["check", "photos", "dash"];
 const MODS = [
   { id: "inspect", tab: "check", icon: "clipboard-check", l: "modInspect", d: "modInspectD", on: tb => INSPECT_TABS.includes(tb) },
+  { id: "sys", tab: "sys", icon: "gauge", l: "modSys", d: "modSysD", on: tb => SYS_TABS.includes(tb) },
   { id: "learn", tab: "learn", icon: "graduation-cap", l: "modLearn", d: "modLearnD", on: tb => tb === "learn" },
   { id: "admin", tab: "admin", icon: "settings", l: "modAdmin", d: "modAdminD", on: tb => tb === "admin", admin: true }
 ];
@@ -140,7 +141,162 @@ function hubHTML() {
   ${missionHTML()}
   ${mods().map(m => `<button class="card modcard" data-act="tab" data-v="${m.tab}"><span class="qi">${ic(m.icon)}</span><div><b>${esc(t(m.l))}</b><small>${esc(t(m.d))}</small></div>${ic("chevron-right")}</button>`).join("")}`;
 }
-function subnavHTML() { return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
+function subnavHTML() {
+  if (SYS_TABS.includes(S.tab)) { const tb = [["sys", "sTabNow"], ...(isAdmin() ? [["sysin", "sTabIn"]] : []), ["systr", "sTabTr"], ["syschem", "sTabCh"]]; return `<div class="segc subnav s4">${tb.map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>`; }
+  return INSPECT_TABS.includes(S.tab) ? `${dueHTML()}<div class="segc subnav">${[["check", "tabCheck"], ["photos", "tabPhotos"], ["dash", "tabDash"]].map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>` : ""; }
+
+// ---------- ข้อมูลระบบบำบัด: อ่าน/กรอกชีทบันทึกประจำวัน (ภาพรวม / กรอก / แนวโน้ม / สารเคมี) ----------
+const SYS_TABS = ["sys", "systr", "syschem", "sysin"];
+S.sys = { data: null, at: 0, date: null, err: "", busy: false, inDate: null, inData: null, inAt: 0, v: null, ok: "", warn: [] };
+const bkkToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(new Date());
+const shiftDate = (ymd, n) => { const d = new Date(ymd + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmtYmd = ymd => { const p = String(ymd || "").split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : "–"; };
+const fmtDM = ymd => { const p = String(ymd || "").split("-"); return p.length === 3 ? `${p[2]}/${p[1]}` : ""; };
+const nz = v => v == null;
+const numf = (v, dp = 0) => nz(v) ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const sysErr = e => e.code === "net" ? t("eNet") : e.code === "fill" ? t("sErrFill") : t("eServer");
+// ช่องกรอก (คีย์ตรงกับชีท/เซิร์ฟเวอร์): [ชนิด, min, max]  — ต้องตรงกับ W_FIELDS ใน Code.gs
+const SYS_PH = ["H", "K", "N", "Q", "W", "Z"], SYS_TXT = ["AB", "cW"];
+const SYS_KEYS = ["E", "F", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "cE", "cF", "cG", "cH", "cI", "cO", "cP", "cQ", "cR", "cW"];
+const sysRange = k => k === "F" ? [-200, 200] : k === "E" ? [0, 1e7] : SYS_PH.includes(k) ? [0, 14] : k === "T" || k === "U" ? [0, 30] : k === "V" ? [0, 1000] : k.charAt(0) === "c" ? [0, 1e4] : [0, 1e6];
+const SYS_LAB = { E: "sMeter", F: "sLvl", T: "sDo1", U: "sDo2", V: "sSv", cE: "sPac", cF: "sNaoh", cG: "sPamM", cH: "sPamP", cI: "sSludge", cO: "sRPac", cP: "sRNaoh", cQ: "sRPamM", cR: "sRPamP", AB: "sNoteLog", cW: "sNoteChem" };
+const SYS_TANK_KEYS = [["H", "I", "J"], ["K", "L", "M"], ["N", "O", "P"], ["Q", "R", "S"], ["W", "X", "Y"]];
+const sysLab = k => { if (SYS_LAB[k]) return t(SYS_LAB[k]); const i = SYS_TANK_KEYS.findIndex(r => r.includes(k)); if (i >= 0) return t("sTk" + i).split(" (")[0] + " " + ["pH", "COD", "TDS"][SYS_TANK_KEYS[i].indexOf(k)]; return t("sCool") + " " + (k === "Z" ? "pH" : "TDS"); };
+function formFromDay(d) {
+  const o = {}, put = (k, x) => { o[k] = nz(x) ? "" : String(x); };
+  put("E", d.m); put("F", d.lv);
+  SYS_TANK_KEYS.forEach((ks, i) => ks.forEach((k, j) => put(k, d.t[i][j])));
+  put("T", d.o[0]); put("U", d.o[1]); put("V", d.sv); put("Z", d.cw[0]); put("AA", d.cw[1]); o.AB = d.n || "";
+  ["cE", "cF", "cG", "cH", "cI"].forEach((k, i) => put(k, d.cu[i])); ["cO", "cP", "cQ", "cR"].forEach((k, i) => put(k, d.rc[i])); o.cW = d.cn || "";
+  return o;
+}
+function sysPayload(f) {
+  const v = {}, bad = [];
+  SYS_KEYS.forEach(k => {
+    const raw = String(f[k] == null ? "" : f[k]).trim();
+    if (SYS_TXT.includes(k)) { v[k] = raw; return; }
+    if (raw === "") { v[k] = null; return; }
+    const x = Number(raw.replace(/,/g, "")), r = sysRange(k);
+    if (!isFinite(x) || x < r[0] || x > r[1]) bad.push(sysLab(k)); else v[k] = x;
+  });
+  return { v, bad };
+}
+function sysWarn(r) {
+  const d = r.days[r.days.length - 1], L = r.limits, w = [];
+  [[1, "sTk1"], [2, "sTk2"], [3, "sTk3"]].forEach(([i, k]) => { if (nz(d.t[i][1])) w.push(t("sBlank").replace("{f}", "COD " + t(k).split(" (")[0])); });
+  if (nz(d.t[4][0])) w.push(t("sBlank").replace("{f}", "pH " + t("sTk4").split(" (")[0]));
+  if (!nz(d.t[4][1]) && !nz(L.cod) && d.t[4][1] > L.cod) w.push(t("sBadOut").replace("{f}", "COD"));
+  if (!nz(d.t[4][2]) && !nz(L.tds) && d.t[4][2] > L.tds) w.push(t("sBadOut").replace("{f}", "TDS"));
+  if (!nz(d.t[4][0]) && !nz(L.pHmin) && (d.t[4][0] < L.pHmin || d.t[4][0] > L.pHmax)) w.push(t("sBadOut").replace("{f}", "pH"));
+  return w;
+}
+async function loadSys(tab, force) {
+  const Y = S.sys; if (!S.user) return;
+  const entry = tab === "sysin";
+  if (entry) {
+    const d = Y.inDate || (Y.inDate = bkkToday());
+    if (!force && Y.inData && Y.inData.date === d && Date.now() - Y.inAt < 20000) return;
+  } else if (!force && Y.data && (Y.date == null || Y.data.date === Y.date) && Date.now() - Y.at < 30000) return;
+  Y.busy = true; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
+  try {
+    if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1]); Y.warn = []; }
+    else { const r = await B.wwtDay(Y.date); Y.data = r; Y.date = r.date; Y.at = Date.now(); }
+  } catch (e) { if (e.code === "auth") return forceLogout(); Y.err = sysErr(e); }
+  Y.busy = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
+}
+const sysErrBox = () => S.sys.err ? `<div class="errbox">${esc(S.sys.err)}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : "";
+const sysBusy = () => S.sys.busy ? `<div class="hint">${esc(t("sLoading"))}</div>` : "";
+function sysDateBar(d, data) {
+  const today = data.today, prev = d.d > "2026-01-01", next = d.d < today;
+  return `<div class="sdate"><button class="iconbtn" data-act="sysday" data-v="-1" aria-label="${esc(t("sPrevDay"))}" ${prev ? "" : "disabled"}>${ic("chevron-left")}</button><div><b>${esc(fmtYmd(d.d))}</b><small>${esc(t("sLastDate"))}: ${esc(fmtYmd(data.last))}</small></div><button class="iconbtn" data-act="sysday" data-v="1" aria-label="${esc(t("sNextDay"))}" ${next ? "" : "disabled"}>${ic("chevron-right")}</button></div>`;
+}
+const dayEmpty = d => d.w == null && d.t.every(r => r.every(nz)) && d.cu.every(nz);
+function sysNowHTML() {
+  const Y = S.sys, D = Y.data; if (!D) return `${sysErrBox()}${sysBusy()}`;
+  const d = D.days[D.days.length - 1], L = D.limits, out = d.t[4];
+  const kc = (v, bad) => nz(v) ? "" : bad ? "bad" : "ok";
+  const kp = (ico, label, val, sub, cls) => `<div class="kpi ${cls || ""}"><div class="kh">${ic(ico)}<span>${esc(label)}</span></div><div class="kv2">${val}</div><div class="ks">${sub || ""}</div></div>`;
+  const phBad = !nz(out[0]) && !nz(L.pHmin) && (out[0] < L.pHmin || out[0] > L.pHmax), codBad = !nz(out[1]) && !nz(L.cod) && out[1] > L.cod, tdsBad = !nz(out[2]) && !nz(L.tds) && out[2] > L.tds;
+  const lim = (txt, bad, has) => !has ? "" : `${esc(t("sLimit"))} ${txt} · ${esc(t(bad ? "sOverLim" : "sInLim"))}`;
+  const empty = dayEmpty(d), gap = D.last && d.d === D.last && D.last < D.today;
+  const noNow = gap ? `<div class="dueBan"><span class="dueic" aria-hidden="true">${ic("clock")}</span><div><b>${esc(t("sNoData"))}</b><small>${esc(t("sNoDataD").replace("{d}", fmtYmd(D.today)))}</small></div>${isAdmin() ? `<button class="cta sm" data-act="tab" data-v="sysin">${esc(t("sGoIn"))}</button>` : ""}</div>` : "";
+  const tank = i => { const r = d.t[i], bad = i === 4, c = [bad && phBad, bad && codBad, bad && tdsBad]; return `<div class="sr"><div class="sh"><span class="sn">${i + 1}</span><b>${esc(t("sTk" + i))}</b></div><div class="s3">${["pH", "COD", "TDS"].map((n, j) => `<div class="${c[j] ? "bad" : ""}"><small>${n}</small><b>${numf(r[j], j ? 0 : 1)}</b></div>`).join("")}</div></div>`; };
+  const oth = (label, val) => `<div class="urow2"><div><b>${esc(label)}</b></div><span class="mono">${val}</span></div>`;
+  return `${sysDateBar(d, D)}${sysErrBox()}${sysBusy()}${noNow}
+  <div class="kpis">${kp("droplets", t("sWin"), numf(d.w, 1), esc(t("sUnitDay")), "")}
+  ${kp("flask-conical", t("sCodOut"), numf(out[1]), lim(numf(L.cod), codBad, !nz(L.cod) && !nz(out[1])), kc(out[1], codBad))}
+  ${kp("gauge", t("sPhOut"), numf(out[0], 1), lim(`${numf(L.pHmin, 1)}–${numf(L.pHmax, 1)}`, phBad, !nz(L.pHmin) && !nz(out[0])), kc(out[0], phBad))}
+  ${kp("waves", t("sTdsOut"), numf(out[2]), lim(numf(L.tds), tdsBad, !nz(L.tds) && !nz(out[2])), kc(out[2], tdsBad))}</div>
+  ${empty ? "" : `<section class="card sflow"><h3>${esc(t("sFlow"))}</h3>${[0, 1, 2, 3, 4].map(tank).join("")}</section>
+  <section class="card"><h3>${esc(t("sOther"))}</h3>${oth(t("sRed"), nz(d.rd) ? "–" : numf(d.rd * 100, 1) + " %")}${oth(t("sDoAvg"), numf(d.oa, 1) + (d.o.some(x => !nz(x)) ? ` <small>(${d.o.map(x => numf(x, 1)).join(" / ")})</small>` : ""))}${oth(t("sSv"), numf(d.sv))}${oth(t("sMeter"), numf(d.m))}${oth(t("sLvl"), numf(d.lv, 1))}${oth(t("sCool") + " pH / TDS", `${numf(d.cw[0], 1)} / ${numf(d.cw[1])}`)}</section>`}
+  ${d.n || d.cn ? `<section class="card"><h3>${esc(t("sNote"))}</h3>${d.n ? `<p>${esc(d.n)}</p>` : ""}${d.cn ? `<p>${esc(d.cn)}</p>` : ""}</section>` : ""}`;
+}
+// กราฟเส้น/แท่ง SVG เล็ก ๆ (30 วัน) — ไม่ต้องพึ่งไลบรารี
+function sysChart(series, o) {
+  o = o || {}; const W = 320, H = o.h || 120, pl = 34, pr = 8, pt = 8, pb = 18, n = series[0].v.length;
+  const vals = series.flatMap(s => s.v).concat((o.refs || []).map(r => r.y)).filter(x => !nz(x));
+  if (!vals.length) return `<div class="empty">–</div>`;
+  let mn = o.min != null ? o.min : Math.min(0, ...vals), mx = o.max != null ? o.max : Math.max(...vals); if (mx <= mn) mx = mn + 1; mx += (mx - mn) * 0.06;
+  const X = i => pl + (n < 2 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1)), Y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)), bw = Math.max(2, (W - pl - pr) / n * 0.6);
+  const grid = [0, 0.5, 1].map(f => { const v = mn + (mx - mn) * f, y = Y(v); return `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text x="${pl - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end">${numf(v, mx - mn < 20 ? 1 : 0)}</text>`; }).join("");
+  const refs = (o.refs || []).filter(r => !nz(r.y)).map(r => `<line class="ref" x1="${pl}" x2="${W - pr}" y1="${Y(r.y).toFixed(1)}" y2="${Y(r.y).toFixed(1)}"/>`).join("");
+  const body = series.map(s => {
+    if (o.bars) return s.v.map((v, i) => nz(v) ? "" : `<rect class="bar ${s.c}" x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, Y(mn) - Y(v)).toFixed(1)}" rx="1.5"/>`).join("");
+    let d = "", pen = false; s.v.forEach((v, i) => { if (nz(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true; });
+    return `<path class="ln ${s.c}" d="${d}"/>${s.v.map((v, i) => nz(v) ? "" : `<circle class="pt ${s.c}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.2"/>`).join("")}`;
+  }).join("");
+  return `<svg class="sg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "")}">${grid}${refs}${body}<text x="${pl}" y="${H - 4}">${esc(fmtDM(o.d0))}</text><text x="${W - pr}" y="${H - 4}" text-anchor="end">${esc(fmtDM(o.d1))}</text></svg>`;
+}
+function sysTrHTML() {
+  const Y = S.sys, D = Y.data; if (!D) return `${sysErrBox()}${sysBusy()}`;
+  const days = D.days, L = D.limits, d0 = days[0].d, d1 = days[days.length - 1].d, col = (f) => days.map(f);
+  const card = (title, chart, leg) => `<section class="card"><h3>${esc(title)}</h3>${chart}${leg ? `<div class="leg">${leg}</div>` : ""}</section>`;
+  const lg = (c, txt) => `<span><i class="lgi ${c}"></i>${esc(txt)}</span>`;
+  return `<h2 class="vt">${esc(t("sTrT"))}</h2>${sysErrBox()}${sysBusy()}
+  ${card(t("sTrIn"), sysChart([{ v: col(x => x.w), c: "c1" }], { bars: true, d0, d1, label: t("sTrIn") }))}
+  ${card(t("sTrCod"), sysChart([{ v: col(x => x.t[0][1]), c: "c2" }, { v: col(x => x.t[4][1]), c: "c1" }], { refs: [{ y: L.cod }], d0, d1, label: t("sTrCod") }), lg("c2", t("sLgIn")) + lg("c1", t("sLgOut")) + (nz(L.cod) ? lg("rf", `${t("sLgLim")} ${numf(L.cod)}`) : ""))}
+  ${card(t("sTrPh"), sysChart([{ v: col(x => x.t[4][0]), c: "c1" }], { refs: [{ y: L.pHmin }, { y: L.pHmax }], min: 0, max: 14, d0, d1, label: t("sTrPh") }), nz(L.pHmin) ? lg("rf", `${t("sLgLim")} ${numf(L.pHmin, 1)}–${numf(L.pHmax, 1)}`) : "")}
+  ${card(t("sTrTds"), sysChart([{ v: col(x => x.t[4][2]), c: "c1" }], { refs: [{ y: L.tds }], d0, d1, label: t("sTrTds") }), nz(L.tds) ? lg("rf", `${t("sLgLim")} ${numf(L.tds)}`) : "")}`;
+}
+const CHEMS = [["sPac", "sUnitGal"], ["sNaoh", "sUnitGal"], ["sPamM", "sUnitBag"], ["sPamP", "sUnitBag"]];
+function chemStats(days) {
+  return CHEMS.map(([k, u], j) => {
+    const sk = days.map(d => d.sk[j]), rc = days.map(d => d.rc[j]); let last = -1; for (let i = sk.length - 1; i >= 0; i--) if (!nz(sk[i])) { last = i; break; }
+    const use = []; for (let i = 1; i <= last; i++) if (!nz(sk[i]) && !nz(sk[i - 1])) { const x = sk[i - 1] - sk[i] + (rc[i] || 0); if (x >= -1e-9) use.push(Math.max(0, x)); }
+    const rec = use.slice(-14), avg = rec.length ? rec.reduce((a, b) => a + b, 0) / rec.length : null, stock = last < 0 ? null : sk[last];
+    return { k, u, stock, avg, left: avg > 0 && !nz(stock) ? stock / avg : null, asOf: last < 0 ? null : days[last].d };
+  });
+}
+function sysChemHTML() {
+  const Y = S.sys, D = Y.data; if (!D) return `${sysErrBox()}${sysBusy()}`;
+  const st = chemStats(D.days), last7 = D.days.slice(-7).reverse();
+  const cards = st.map(s => { const cls = nz(s.left) ? "" : s.left < 7 ? "bad" : s.left < 14 ? "warn" : "ok"; return `<div class="cc ${cls}"><small>${esc(t(s.k).replace(/\s*\(.*\)/, ""))}</small><b>${numf(s.stock, 1)}<em> ${esc(t(s.u))}</em></b><span>${esc(nz(s.left) ? t("sNoUse") : t("sLeft").replace("{d}", numf(s.left, 0)))}</span><small>${esc(t("sAvg"))} ${numf(s.avg, 2)}</small></div>`; }).join("");
+  const rows = last7.map(d => `<tr><td>${esc(fmtDM(d.d))}</td>${d.cu.map(x => `<td>${numf(x, 1).replace(/\.0$/, "")}</td>`).join("")}</tr>`).join("");
+  return `<h2 class="vt">${esc(t("sChT"))}</h2>${sysErrBox()}${sysBusy()}
+  <section class="card"><div class="cgrid">${cards}</div><p class="hint">${esc(t("sStockAsOf").replace("{d}", fmtYmd((st.find(s => s.asOf) || {}).asOf)))} · ${esc(t("sChNote"))}</p></section>
+  <section class="card"><h3>${esc(t("sRec7"))}</h3><div class="tscroll"><table class="stbl"><thead><tr><th></th>${["sPac", "sNaoh", "sPamM", "sPamP", "sSludge"].map(k => `<th>${esc(t(k).replace(/\s*\(.*\)/, ""))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function sysInHTML() {
+  const Y = S.sys, D = Y.inData, vv = Y.v || {};
+  if (!isAdmin()) return `<h2 class="vt">${esc(t("sInT"))}</h2><div class="empty">${ic("circle-alert", "big")}<span>${esc(t("sInOnly"))}</span></div>`;
+  const inp = (k, label, ph) => `<label class="sfl"><span>${esc(label)}</span><input class="inp" inputmode="decimal" autocomplete="off" data-bind="sys.v.${k}" value="${esc(vv[k] || "")}" placeholder="${esc(ph || "")}"></label>`;
+  const txt = (k, label) => `<label class="sfl full"><span>${esc(label)}</span><input class="inp" maxlength="300" autocomplete="off" data-bind="sys.v.${k}" value="${esc(vv[k] || "")}"></label>`;
+  const day = D ? D.days[D.days.length - 1] : null;
+  const calc = day && (!nz(day.w) || !nz(day.rd)) ? `<div class="hint">${esc(t("sCalcIn"))}: <b>${numf(day.w, 1)}</b> ${esc(t("sUnitDay"))} · ${esc(t("sCalcRed"))}: <b>${nz(day.rd) ? "–" : numf(day.rd * 100, 1) + " %"}</b></div>` : "";
+  const tanks = [0, 1, 2, 3, 4].map(i => `<div class="sgrp">${esc(t("sTk" + i))}</div><div class="sgrid3">${SYS_TANK_KEYS[i].map((k, j) => inp(k, ["pH", "COD", "TDS"][j])).join("")}</div>`).join("");
+  return `<h2 class="vt">${esc(t("sInT"))}</h2>
+  <section class="card"><label class="lbl" for="sdt">${esc(t("sInDate"))}</label><input id="sdt" class="inp" type="date" data-act="sysdate" min="2026-01-01" max="${esc(bkkToday())}" value="${esc(Y.inDate || bkkToday())}"><p class="hint">${esc(t("sInHint"))}</p>${calc}${sysErrBox()}${sysBusy()}</section>
+  <section class="card"><h3>${esc(t("sSecWater"))}</h3><div class="sgrid2">${inp("E", t("sMeter"), "m³")}${inp("F", t("sLvl"), "cm")}</div></section>
+  <section class="card"><h3>${esc(t("sSecQual"))}</h3>${tanks}<div class="sgrp">${esc(t("sSecCool"))}</div><div class="sgrid2">${inp("Z", "pH")}${inp("AA", "TDS")}</div></section>
+  <section class="card"><h3>${esc(t("sSecDo"))}</h3><div class="sgrid3">${inp("T", t("sDo1"), "ppm")}${inp("U", t("sDo2"), "ppm")}${inp("V", "SV30", "ml")}</div></section>
+  <section class="card"><h3>${esc(t("sSecChem"))}</h3><div class="sgrid2">${["cE", "cF", "cG", "cH", "cI"].map(k => inp(k, t(SYS_LAB[k]))).join("")}</div>
+  <h3 class="sub3">${esc(t("sSecRecv"))}</h3><div class="sgrid2">${["cO", "cP", "cQ", "cR"].map(k => inp(k, t(SYS_LAB[k]))).join("")}</div></section>
+  <section class="card">${txt("AB", t("sNoteLog"))}${txt("cW", t("sNoteChem"))}
+  ${Y.ok ? `<div class="okbox">${ic("circle-check")}<span>${esc(Y.ok)}</span></div>` : ""}
+  ${Y.warn && Y.warn.length ? `<div class="warnbox"><b>${esc(t("sWarnT"))}</b><ul>${Y.warn.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+  <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>`;
+}
+function sysView() { const T = S.tab; return T === "systr" ? sysTrHTML() : T === "syschem" ? sysChemHTML() : T === "sysin" ? sysInHTML() : sysNowHTML(); }
 
 // ความสูงจอจริง (iOS/Android เก่า-ใหม่) สำหรับหน้าตรวจแบบไม่ต้องเลื่อน
 const setVh = () => document.documentElement.style.setProperty("--vh", ((window.visualViewport ? visualViewport.height : innerHeight) * 0.01) + "px");
@@ -156,7 +312,7 @@ function render() {
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);
-  const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : adminHTML();
+  const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : SYS_TABS.includes(S.tab) ? subnavHTML() + sysView() : adminHTML();
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
@@ -406,7 +562,7 @@ document.addEventListener("click", async e => {
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
     case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
-    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (v !== "check" && v !== "home") load(); break;
+    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
     case "lans": S.ln.ans[el.dataset.n] = el.dataset.k; break;
@@ -437,6 +593,18 @@ document.addEventListener("click", async e => {
     case "wback": if (W.i > 0) W.i--; break; case "rback": W.phase = "step"; break;
     case "send": sendAll(); return;
     case "finish": closeCam(); S.W = null; S.tab = "check"; break;
+    // ข้อมูลระบบ
+    case "sysday": { const Y = S.sys, base = (Y.data && Y.data.date) || Y.date; if (!base || el.disabled) return; const nd = shiftDate(base, +v); if (nd > bkkToday() || nd < "2026-01-01") return; Y.date = nd; loadSys("sys", true); return; }
+    case "sysreload": loadSys(S.tab, true); return;
+    case "syssave": {
+      const Y = S.sys; if (Y.busy || !isAdmin()) return;
+      if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
+      const p = sysPayload(Y.v || {}); if (p.bad.length) { Y.err = t("sBadVal").replace("{f}", p.bad.join(", ")); Y.ok = ""; break; }
+      Y.busy = true; Y.err = ""; Y.ok = ""; render();
+      try { const r = await B.wwtSave(Y.inDate, p.v); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1]); Y.warn = sysWarn(r); Y.ok = t("sSaved") + " " + fmtYmd(r.date); Y.data = null; Y.date = null; }
+      catch (x) { if (x.code === "auth") return forceLogout(); Y.err = sysErr(x); }
+      Y.busy = false; break;
+    }
     // admin
     case "user": S.us = clean((S.adm.users || []).find(u => u.code === el.dataset.code)); S.sheet = "user"; S.f.newpwd = ""; S.f.uemail = null; S.err = ""; break;
     case "quick": await userSet({ code: el.dataset.code, status: el.dataset.s }); return;
@@ -467,6 +635,7 @@ async function saveArea() {
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
+  if (a === "sysdate") { if (el.value && el.value >= "2026-01-01" && el.value <= bkkToday()) { S.sys.inDate = el.value; loadSys("sysin", true); } }
   if (a === "fbad") { S.F.bad = el.checked; S.F.page = 1; render(); }
   if (a === "edphoto") { const it = S.ed.items[+el.dataset.i]; it.p = el.checked ? "P" + (+el.dataset.i + 1) : null; render(); }
   if (a === "edactive") { S.ed.active = el.checked; render(); }
@@ -493,10 +662,10 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
   applyTheme(); await B.init(); startGPS(); if (!(B.cached && B.cached())) render();
   const cu = B.cached && B.cached();
   if (cu) {   // ล็อกอินค้างไว้: แสดงหน้าเดิมทันที แล้วตรวจกับเซิร์ฟเวอร์เบื้องหลัง
-    S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
+    S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn", "sys", "systr", "syschem"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
     try { const ac = JSON.parse(ls.get("areasCache") || "null"); if (ac && ac.length) S.areas = ac; } catch (e) {}
     render();
-    try { const u = await B.restore(); if (u) { S.user = u; await afterLogin(true); if (S.tab === "learn") loadLearn(); } else forceLogout(); }
+    try { const u = await B.restore(); if (u) { S.user = u; await afterLogin(true); if (S.tab === "learn") loadLearn(); else if (SYS_TABS.includes(S.tab)) loadSys(S.tab); } else forceLogout(); }
     catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์ช้า: ใช้ข้อมูลที่จำไว้ต่อ */ S.pending = await B.pending().catch(() => 0); render(); }
   } else { const u = await B.restore().catch(() => null); if (u) { S.user = u; await afterLogin(); } else render(); }
   setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
