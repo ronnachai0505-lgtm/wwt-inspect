@@ -157,13 +157,13 @@ const numf = (v, dp = 0) => nz(v) ? "–" : Number(v).toLocaleString("en-US", { 
 const sysErr = e => e.code === "net" ? t("eNet") : e.code === "fill" ? t("sErrFill") : t("eServer");
 // ช่องกรอก (คีย์ตรงกับชีท/เซิร์ฟเวอร์): [ชนิด, min, max]  — ต้องตรงกับ W_FIELDS ใน Code.gs
 const SYS_PH = ["H", "K", "N", "Q", "W", "Z"], SYS_TXT = ["AB", "cW"];
-const SYS_KEYS = ["E", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "cE", "cF", "cG", "cH", "cI", "cO", "cP", "cQ", "cR", "cW"];
-const sysRange = k => k === "F" ? [-200, 200] : k === "E" ? [0, 1e7] : SYS_PH.includes(k) ? [0, 14] : k === "T" || k === "U" ? [0, 30] : k === "V" ? [0, 1000] : k.charAt(0) === "c" ? [0, 1e4] : [0, 1e6];
-const SYS_LAB = { E: "sMeter", F: "sLvl", T: "sDo1", U: "sDo2", V: "sSv", cE: "sPac", cF: "sNaoh", cG: "sPamM", cH: "sPamP", cI: "sSludge", cO: "sRPac", cP: "sRNaoh", cQ: "sRPamM", cR: "sRPamP", AB: "sNoteLog", cW: "sNoteChem" };
+const SYS_KEYS = ["E", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "cE", "cF", "cG", "cH", "cI", "cO", "cP", "cQ", "cR", "cW", "od"];
+const sysRange = k => k === "od" ? [0, 14] : k === "F" ? [-200, 200] : k === "E" ? [0, 1e7] : SYS_PH.includes(k) ? [0, 14] : k === "T" || k === "U" ? [0, 30] : k === "V" ? [0, 1000] : k.charAt(0) === "c" ? [0, 1e4] : [0, 1e6];
+const SYS_LAB = { od: "sOdor", E: "sMeter", F: "sLvl", T: "sDo1", U: "sDo2", V: "sSv", cE: "sPac", cF: "sNaoh", cG: "sPamM", cH: "sPamP", cI: "sSludge", cO: "sRPac", cP: "sRNaoh", cQ: "sRPamM", cR: "sRPamP", AB: "sNoteLog", cW: "sNoteChem" };
 const SYS_TANK_KEYS = [["H", "I", "J"], ["K", "L", "M"], ["N", "O", "P"], ["Q", "R", "S"], ["W", "X", "Y"]];
 const sysLab = k => { if (SYS_LAB[k]) return t(SYS_LAB[k]); const i = SYS_TANK_KEYS.findIndex(r => r.includes(k)); if (i >= 0) return t("sTk" + i).split(" (")[0] + " " + ["pH", "COD", "TDS"][SYS_TANK_KEYS[i].indexOf(k)]; return t("sCool") + " " + (k === "Z" ? "pH" : "TDS"); };
-function formFromDay(d) {
-  const o = {}, put = (k, x) => { o[k] = nz(x) ? "" : String(x); };
+function formFromDay(d, r) {
+  const o = { od: r && !nz(r.odor) ? String(r.odor) : "" }, put = (k, x) => { o[k] = nz(x) ? "" : String(x); };
   put("E", d.m);
   SYS_TANK_KEYS.forEach((ks, i) => ks.forEach((k, j) => put(k, d.t[i][j])));
   put("T", d.o[0]); put("U", d.o[1]); put("V", d.sv); put("Z", d.cw[0]); put("AA", d.cw[1]); o.AB = d.n || "";
@@ -202,7 +202,7 @@ async function loadSys(tab, force) {
   if (!entry && !Y.data && !force) { try { const c = JSON.parse(localStorage.getItem(SYS_CK) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 864e5) { Y.data = c; Y.date = c.date; Y.at = 0; } } catch (e) {} }   // โชว์ค่าล่าสุดทันที แล้วโหลดใหม่ตามหลัง
   Y.busy = !Y.data; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
   try {
-    if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1]); Y.warn = []; }
+    if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = []; }
     else { const r = await B.wwtDay(Y.date); Y.data = r; Y.date = r.date; Y.at = Date.now(); if (r.date === r.last || Y.date === r.last) try { localStorage.setItem(SYS_CK, JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} }
   } catch (e) { if (e.code === "auth") return forceLogout(); Y.err = sysErr(e); }
   Y.busy = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
@@ -290,6 +290,7 @@ function sysInHTML() {
   return `<h2 class="vt">${esc(t("sInT"))}</h2>
   <section class="card"><label class="lbl" for="sdt">${esc(t("sInDate"))}</label><input id="sdt" class="inp" type="date" data-act="sysdate" min="2026-01-01" max="${esc(bkkToday())}" value="${esc(Y.inDate || bkkToday())}"><p class="hint">${esc(t("sInHint"))}</p>${calc}${sysErrBox()}${sysBusy()}</section>
   <section class="card"><h3>${esc(t("sSecWater"))}</h3>${inp("E", t("sMeter"), "m³")}</section>
+  <section class="card">${inp("od", t("sOdor"), "pH")}<p class="hint">${esc(t("sOdorD"))}</p></section>
   <section class="card"><h3>${esc(t("sSecQual"))}</h3>${tanks}<div class="sgrp">${esc(t("sSecCool"))}</div><div class="sgrid2">${inp("Z", "pH")}${inp("AA", "TDS")}</div></section>
   <section class="card"><h3>${esc(t("sSecDo"))}</h3><div class="sgrid3">${inp("T", t("sDo1"), "ppm")}${inp("U", t("sDo2"), "ppm")}${inp("V", "SV30", "ml")}</div></section>
   <section class="card"><h3>${esc(t("sSecChem"))}</h3><div class="sgrid2">${["cE", "cF", "cG", "cH", "cI"].map(k => inp(k, t(SYS_LAB[k]))).join("")}</div>
@@ -604,7 +605,7 @@ document.addEventListener("click", async e => {
       if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
       const p = sysPayload(Y.v || {}); if (p.bad.length) { Y.err = t("sBadVal").replace("{f}", p.bad.join(", ")); Y.ok = ""; break; }
       Y.busy = true; Y.err = ""; Y.ok = ""; render();
-      try { const r = await B.wwtSave(Y.inDate, p.v); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1]); Y.warn = sysWarn(r); Y.ok = t("sSaved") + " " + fmtYmd(r.date); Y.data = null; Y.date = null; }
+      try { const r = await B.wwtSave(Y.inDate, p.v); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = sysWarn(r); Y.ok = t("sSaved") + " " + fmtYmd(r.date); Y.data = null; Y.date = null; }
       catch (x) { if (x.code === "auth") return forceLogout(); Y.err = sysErr(x); }
       Y.busy = false; break;
     }
