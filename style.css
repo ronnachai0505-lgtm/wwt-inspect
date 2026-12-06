@@ -320,3 +320,7 @@ input[type=date].inp{min-height:48px}
 #sdt::-webkit-date-and-time-value{text-align:left;min-height:1.3em;margin:0}
 .sgrid2>*,.sgrid3>*,.s3>*,.cgrid>*{min-width:0}.sfl .inp{min-width:0;width:100%;box-sizing:border-box}
 .card{min-width:0;max-width:100%}
+/* v42: iOS Safari ต้องมี prefix ของเบลอ; พื้นแถบล่างทึบขึ้นให้อ่านง่าย */
+.tabbar{-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);background:color-mix(in srgb,var(--surface) 98%,transparent)}
+/* v42: iOS < 16.2 ไม่รู้จัก color-mix → ต้องมีสีพื้นสำรอง */
+.tabbar{background:var(--surface)}@supports (background:color-mix(in srgb,red 50%,blue)){.tabbar{background:color-mix(in srgb,var(--surface) 98%,transparent)}}
