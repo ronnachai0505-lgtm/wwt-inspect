@@ -157,14 +157,14 @@ const numf = (v, dp = 0) => nz(v) ? "–" : Number(v).toLocaleString("en-US", { 
 const sysErr = e => e.code === "net" ? t("eNet") : e.code === "fill" ? t("sErrFill") : t("eServer");
 // ช่องกรอก (คีย์ตรงกับชีท/เซิร์ฟเวอร์): [ชนิด, min, max]  — ต้องตรงกับ W_FIELDS ใน Code.gs
 const SYS_PH = ["H", "K", "N", "Q", "W", "Z"], SYS_TXT = ["AB", "cW"];
-const SYS_KEYS = ["E", "F", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "cE", "cF", "cG", "cH", "cI", "cO", "cP", "cQ", "cR", "cW"];
+const SYS_KEYS = ["E", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "cE", "cF", "cG", "cH", "cI", "cO", "cP", "cQ", "cR", "cW"];
 const sysRange = k => k === "F" ? [-200, 200] : k === "E" ? [0, 1e7] : SYS_PH.includes(k) ? [0, 14] : k === "T" || k === "U" ? [0, 30] : k === "V" ? [0, 1000] : k.charAt(0) === "c" ? [0, 1e4] : [0, 1e6];
 const SYS_LAB = { E: "sMeter", F: "sLvl", T: "sDo1", U: "sDo2", V: "sSv", cE: "sPac", cF: "sNaoh", cG: "sPamM", cH: "sPamP", cI: "sSludge", cO: "sRPac", cP: "sRNaoh", cQ: "sRPamM", cR: "sRPamP", AB: "sNoteLog", cW: "sNoteChem" };
 const SYS_TANK_KEYS = [["H", "I", "J"], ["K", "L", "M"], ["N", "O", "P"], ["Q", "R", "S"], ["W", "X", "Y"]];
 const sysLab = k => { if (SYS_LAB[k]) return t(SYS_LAB[k]); const i = SYS_TANK_KEYS.findIndex(r => r.includes(k)); if (i >= 0) return t("sTk" + i).split(" (")[0] + " " + ["pH", "COD", "TDS"][SYS_TANK_KEYS[i].indexOf(k)]; return t("sCool") + " " + (k === "Z" ? "pH" : "TDS"); };
 function formFromDay(d) {
   const o = {}, put = (k, x) => { o[k] = nz(x) ? "" : String(x); };
-  put("E", d.m); put("F", d.lv);
+  put("E", d.m);
   SYS_TANK_KEYS.forEach((ks, i) => ks.forEach((k, j) => put(k, d.t[i][j])));
   put("T", d.o[0]); put("U", d.o[1]); put("V", d.sv); put("Z", d.cw[0]); put("AA", d.cw[1]); o.AB = d.n || "";
   ["cE", "cF", "cG", "cH", "cI"].forEach((k, i) => put(k, d.cu[i])); ["cO", "cP", "cQ", "cR"].forEach((k, i) => put(k, d.rc[i])); o.cW = d.cn || "";
@@ -289,7 +289,7 @@ function sysInHTML() {
   const tanks = [0, 1, 2, 3, 4].map(i => `<div class="sgrp">${esc(t("sTk" + i))}</div><div class="sgrid3">${SYS_TANK_KEYS[i].map((k, j) => inp(k, ["pH", "COD", "TDS"][j])).join("")}</div>`).join("");
   return `<h2 class="vt">${esc(t("sInT"))}</h2>
   <section class="card"><label class="lbl" for="sdt">${esc(t("sInDate"))}</label><input id="sdt" class="inp" type="date" data-act="sysdate" min="2026-01-01" max="${esc(bkkToday())}" value="${esc(Y.inDate || bkkToday())}"><p class="hint">${esc(t("sInHint"))}</p>${calc}${sysErrBox()}${sysBusy()}</section>
-  <section class="card"><h3>${esc(t("sSecWater"))}</h3><div class="sgrid2">${inp("E", t("sMeter"), "m³")}${inp("F", t("sLvl"), "cm")}</div></section>
+  <section class="card"><h3>${esc(t("sSecWater"))}</h3>${inp("E", t("sMeter"), "m³")}</section>
   <section class="card"><h3>${esc(t("sSecQual"))}</h3>${tanks}<div class="sgrp">${esc(t("sSecCool"))}</div><div class="sgrid2">${inp("Z", "pH")}${inp("AA", "TDS")}</div></section>
   <section class="card"><h3>${esc(t("sSecDo"))}</h3><div class="sgrid3">${inp("T", t("sDo1"), "ppm")}${inp("U", t("sDo2"), "ppm")}${inp("V", "SV30", "ml")}</div></section>
   <section class="card"><h3>${esc(t("sSecChem"))}</h3><div class="sgrid2">${["cE", "cF", "cG", "cH", "cI"].map(k => inp(k, t(SYS_LAB[k]))).join("")}</div>
