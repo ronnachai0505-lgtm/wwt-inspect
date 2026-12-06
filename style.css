@@ -315,3 +315,8 @@ input[type=date].inp{min-height:48px}
 @media (max-width:359px){.sgrid3{grid-template-columns:1fr 1fr}.s3{gap:6px}.s3>div{padding:8px}.cc b{font-size:1.25rem}}
 /* v39: แถบล่างมี 5 เมนูได้ (แอดมิน) — บีบให้พอดีจอแคบ ไม่ตัดขอบ */
 @media (max-width:430px){.tabbar{gap:2px;padding:5px}.tabbar button{min-width:0;flex:1 1 auto;padding:8px 7px;font-size:.68rem}.tabbar button span{overflow:hidden;text-overflow:ellipsis;max-width:68px}}
+/* v41: iOS Safari — ช่องวันที่ล้นการ์ด/ข้อความกลาง; ช่องตัวเลขห้ามดันกริด */
+#sdt{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:left;text-align-last:left;line-height:1.3;min-height:48px;margin-left:0;margin-right:0}
+#sdt::-webkit-date-and-time-value{text-align:left;min-height:1.3em;margin:0}
+.sgrid2>*,.sgrid3>*,.s3>*,.cgrid>*{min-width:0}.sfl .inp{min-width:0;width:100%;box-sizing:border-box}
+.card{min-width:0;max-width:100%}

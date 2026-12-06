@@ -282,7 +282,7 @@ function sysChemHTML() {
 function sysInHTML() {
   const Y = S.sys, D = Y.inData, vv = Y.v || {};
   if (!isAdmin()) return `<h2 class="vt">${esc(t("sInT"))}</h2><div class="empty">${ic("circle-alert", "big")}<span>${esc(t("sInOnly"))}</span></div>`;
-  const inp = (k, label, ph) => `<label class="sfl"><span>${esc(label)}</span><input class="inp" inputmode="decimal" autocomplete="off" data-bind="sys.v.${k}" value="${esc(vv[k] || "")}" placeholder="${esc(ph || "")}"></label>`;
+  const inp = (k, label, ph) => `<label class="sfl"><span>${esc(label)}</span><input class="inp" ${k === "F" ? "" : 'inputmode="decimal"'} autocomplete="off" data-bind="sys.v.${k}" value="${esc(vv[k] || "")}" placeholder="${esc(ph || "")}"></label>`;
   const txt = (k, label) => `<label class="sfl full"><span>${esc(label)}</span><input class="inp" maxlength="300" autocomplete="off" data-bind="sys.v.${k}" value="${esc(vv[k] || "")}"></label>`;
   const day = D ? D.days[D.days.length - 1] : null;
   const calc = day && (!nz(day.w) || !nz(day.rd)) ? `<div class="hint">${esc(t("sCalcIn"))}: <b>${numf(day.w, 1)}</b> ${esc(t("sUnitDay"))} · ${esc(t("sCalcRed"))}: <b>${nz(day.rd) ? "–" : numf(day.rd * 100, 1) + " %"}</b></div>` : "";
