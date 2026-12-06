@@ -67,8 +67,8 @@ async function load(force) {
 }
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
-function forceLogout() { S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
-async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); }
+function forceLogout() { try { localStorage.removeItem("wwtSysLast"); } catch (e) {} S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); setTimeout(sysPrefetch, 2500); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -190,6 +190,8 @@ function sysWarn(r) {
   if (!nz(d.t[4][0]) && !nz(L.pHmin) && (d.t[4][0] < L.pHmin || d.t[4][0] > L.pHmax)) w.push(t("sBadOut").replace("{f}", "pH"));
   return w;
 }
+const SYS_CK = "wwtSysLast";
+async function sysPrefetch() { if (!S.user || S.sys.data || SYS_TABS.includes(S.tab)) return; try { const r = await B.wwtDay(""); if (!S.sys.data) { S.sys.data = r; S.sys.date = r.date; S.sys.at = Date.now(); } try { localStorage.setItem(SYS_CK, JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} } catch (e) {} }
 async function loadSys(tab, force) {
   const Y = S.sys; if (!S.user) return;
   const entry = tab === "sysin";
@@ -197,10 +199,11 @@ async function loadSys(tab, force) {
     const d = Y.inDate || (Y.inDate = bkkToday());
     if (!force && Y.inData && Y.inData.date === d && Date.now() - Y.inAt < 20000) return;
   } else if (!force && Y.data && (Y.date == null || Y.data.date === Y.date) && Date.now() - Y.at < 30000) return;
-  Y.busy = true; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
+  if (!entry && !Y.data && !force) { try { const c = JSON.parse(localStorage.getItem(SYS_CK) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 864e5) { Y.data = c; Y.date = c.date; Y.at = 0; } } catch (e) {} }   // โชว์ค่าล่าสุดทันที แล้วโหลดใหม่ตามหลัง
+  Y.busy = !Y.data; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
   try {
     if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1]); Y.warn = []; }
-    else { const r = await B.wwtDay(Y.date); Y.data = r; Y.date = r.date; Y.at = Date.now(); }
+    else { const r = await B.wwtDay(Y.date); Y.data = r; Y.date = r.date; Y.at = Date.now(); if (r.date === r.last || Y.date === r.last) try { localStorage.setItem(SYS_CK, JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} }
   } catch (e) { if (e.code === "auth") return forceLogout(); Y.err = sysErr(e); }
   Y.busy = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
 }
@@ -561,7 +564,7 @@ document.addEventListener("click", async e => {
     case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; await afterLogin(); }); return; }
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
-    case "logout": await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
+    case "logout": try { localStorage.removeItem("wwtSysLast"); } catch (e) {} await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
