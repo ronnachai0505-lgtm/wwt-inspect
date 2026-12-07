@@ -311,6 +311,11 @@ const wake = () => { calm(false); clearTimeout(calmT); calmT = setTimeout(() => 
 ["pointerdown", "keydown", "touchstart"].forEach(ev => addEventListener(ev, wake, { passive: true })); document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); }); wake();
 // ---------- วาดหน้า ----------
 function render() {
+  const old = document.querySelector(".sheet"), top = old ? old.scrollTop : 0, key = S.sheet;
+  paint();
+  const now = top && key === S.sheetKey && document.querySelector(".sheet"); if (now) now.scrollTop = top; S.sheetKey = key;
+}
+function paint() {
   document.documentElement.lang = S.lang; applyTheme();
   const root = $("app"); document.body.classList.toggle("authpg", !S.user); document.body.classList.toggle("wiz", !!(S.user && S.W)); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "").replace(/ transform="scale\(0\.02\)"/g, "") : SCENE_LOGIN); } }
   if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
@@ -333,6 +338,7 @@ function sheetHTML() {
     <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div>
     <div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.myemail" placeholder="name@gmail.com" value="${esc(S.f.myemail != null ? S.f.myemail : (S.user.email || ""))}"><button class="cta sm" data-act="setmail">${esc(t("save"))}</button></div><small class="hint">${esc(t("emailHint"))}</small>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}${S.note ? `<p class="okTxt">${esc(S.note)}</p>` : ""}
     <div class="lbl">${esc(t("notifT"))}</div>${B.pushSupported() ? (S.pOn ? `<p class="okTxt">✔ ${esc(t("notifOn"))}</p><div class="rowin"><button class="cta sm" data-act="pushtest">${esc(t("notifTest"))}</button><button class="cta sm" data-act="pushoff">${esc(t("notifOff"))}</button></div>` : `<button class="cta sm" data-act="pushon">${esc(t("notifEnable"))}</button>`) : `<small class="hint">${esc(t("notifNo"))}</small>`}
+    ${S.user.role === "admin" ? pwHTML() : ""}
     <button class="cta bad" data-act="logout">${ic("x")}${esc(t("logout"))}</button>`);
   if (sh === "user" && S.us) { const u = S.us; return bg(`<div class="pro"><div class="avatar big">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))} · ${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</small></div></div>
     <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
@@ -340,6 +346,12 @@ function sheetHTML() {
     <button class="cta bad" data-act="udel">${esc(t("delUser"))}</button><div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.uemail" placeholder="name@gmail.com" value="${esc(S.f.uemail != null ? S.f.uemail : (u.email || ""))}"><button class="cta sm" data-act="uset" data-em="1">${esc(t("save"))}</button></div><div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
   if (sh === "adduser") return bg(`<h3>${esc(t("addUser"))}</h3>${field("f.code", t("code"), "text", t("codePh"))}${field("f.name", t("fullName"), "text")}${field("f.pwd", t("pwd"), "password")}${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="sheetclose">${esc(t("cancel"))}</button><button class="cta" data-act="newuser">${esc(t("save"))}</button></div>`);
   return "";
+}
+function pwHTML() {
+  const msg = `${S.pwErr ? `<p class="errTxt">${esc(S.pwErr)}</p>` : ""}${S.pwOk ? `<p class="okTxt">${esc(S.pwOk)}</p>` : ""}`;
+  if (!S.pw) return `${msg}<div class="lbl">${esc(t("secT"))}</div><div class="rowin"><button class="cta sm" data-act="pwopen" data-v="pw">${esc(t("pwT"))}</button><button class="cta sm" data-act="pwopen" data-v="code">${esc(t("codeT"))}</button></div>`;
+  const f = (k, l) => `<label class="lbl">${esc(t(l))}</label><input class="inp" type="password" data-bind="f.${k}" value="${esc(S.f[k] || "")}" autocomplete="${k === "cur" ? "current-password" : "new-password"}">`;
+  return `<div class="lbl"><b>${esc(t(S.pw === "pw" ? "pwT" : "codeT"))}</b></div>${f("cur", "curPwd")}${f("nw", S.pw === "pw" ? "newPwd" : "newCode")}${f("nw2", "pwd2")}<small class="hint">${esc(t(S.pw === "pw" ? "pwHint" : "codeHint"))}</small>${msg}<div class="rowin"><button class="ghost" data-act="pwopen" data-v="">${esc(t("cancel"))}</button><button class="cta sm" data-act="pwsave">${esc(t("save"))}</button></div>`;
 }
 const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="off" autocapitalize="off">`;
 
@@ -486,25 +498,62 @@ function startWizard() {
   const a = curArea(); S.W = { area: a, items: visItems(a), i: 0, ans: {}, photos: {}, thumbs: {}, meta: {}, note: "", phase: "step", id: window.uid(), startedAt: Date.now(), busy: false, camErr: false, confirmLeave: false };
   startGPS(); render(); if (S.W.items.some(i => i.p)) openCam();
 }
+const camGet = v => navigator.mediaDevices.getUserMedia({ video: { ...v, width: { ideal: 1920 } }, audio: false });
+const camCapsOf = s => { const tr = s && s.getVideoTracks()[0]; return tr && tr.getCapabilities ? tr.getCapabilities() : {}; };
+const camStop = s => s.getTracks().forEach(x => x.stop());
+const pause = ms => new Promise(r => setTimeout(r, ms));
+// มือถือ Android หลายเลนส์บางรุ่นให้เลนส์ที่โฟกัสไม่ได้เป็นค่าเริ่มต้น → ลองเลนส์หลังตัวอื่นที่โฟกัสต่อเนื่องได้ แล้วจำไว้
+async function camStream() {
+  const back = { facingMode: { ideal: "environment" } }, saved = ls.get("camId"), hasAF = s => (camCapsOf(s).focusMode || []).includes("continuous");
+  if (saved) { try { return await camGet({ deviceId: { exact: saved } }); } catch (e) { ls.set("camId", ""); } }
+  let s = await camGet(back);
+  if (!/Android/i.test(navigator.userAgent) || S.lensTried) return s;
+  S.lensTried = true; await pause(400); if (hasAF(s)) return s;
+  let others = [];
+  try { const cur = s.getVideoTracks()[0].getSettings().deviceId; others = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId !== cur && /back|rear|environment/i.test(d.label)); } catch (e) {}
+  if (!others.length) return s;
+  for (const d of others) { camStop(s); try { s = await camGet({ deviceId: { exact: d.deviceId } }); await pause(400); if (hasAF(s)) { ls.set("camId", d.deviceId); return s; } } catch (e) {} }
+  camStop(s); return camGet(back);
+}
 async function openCam() {
-  if (S.stream || !S.W) return;
+  if (S.stream || S.camOpening || !S.W) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.W.camErr = true; render(); return; }
-  try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false }); S.W && (S.W.camErr = false); await camCaps(); render(); attachCam(); }
+  S.camOpening = true;
+  try { const s = await camStream(); if (!S.W) camStop(s); else { S.stream = s; S.W.camErr = false; await camCaps(); render(); attachCam(); } }
   catch (e) { if (S.W) { S.W.camErr = true; render(); } }
+  S.camOpening = false;
 }
 // ไฟฉาย (Android Chrome รองรับ; iOS Safari ไม่รองรับ → ใช้ปุ่ม "กล้องเครื่อง (แฟลช)" แทน) + โหมดกลางคืน (เร่งความสว่างซอฟต์แวร์ ทั้ง iPhone/Android)
-const nightAuto = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
+// โฟกัส/แสง/สีให้กล้องปรับต่อเนื่องเอง — ไม่บังคับชดเชยแสง (ของเดิมดันเป็นบวกจนสว่างเกิน)
+async function camTune(tr) {
+  const c = tr.getCapabilities ? tr.getCapabilities() : {}, adv = [];
+  ["focusMode", "exposureMode", "whiteBalanceMode"].forEach(k => { if ((c[k] || []).includes("continuous")) adv.push({ [k]: "continuous" }); });
+  const x = c.exposureCompensation; if (x && x.min <= 0 && x.max >= 0) adv.push({ exposureCompensation: 0 });
+  if (S.torch) adv.push({ torch: true });
+  if (adv.length) await tr.applyConstraints({ advanced: adv });
+}
 async function camCaps() {
   const tr = S.stream && S.stream.getVideoTracks()[0]; S.torchOK = false; if (!tr) return;
-  try { const c = tr.getCapabilities ? tr.getCapabilities() : {}; S.torchOK = !!c.torch; const adv = {}; if (c.exposureMode && c.exposureMode.includes("continuous")) adv.exposureMode = "continuous"; if (c.exposureCompensation) adv.exposureCompensation = Math.min(c.exposureCompensation.max, c.exposureCompensation.min + (c.exposureCompensation.max - c.exposureCompensation.min) * 0.75); if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] }); } catch (e) {}
-  if (S.night == null) S.night = nightAuto();
-  if (S.torch) await setTorch(true);
+  try { const c = camCapsOf(S.stream); S.torchOK = !!c.torch; S.camInfo = "AF:" + ((c.focusMode || []).join("/") || "-") + " AE:" + ((c.exposureMode || []).join("/") || "-"); await camTune(tr); } catch (e) {}
+}
+async function restartCam() { closeCam(); await openCam(); }
+// แตะภาพ = โฟกัส/วัดแสงใหม่ตรงจุดที่แตะ; เครื่องที่สั่งไม่ได้ (เช่น iPhone) จะเปิดกล้องใหม่ให้ปรับใหม่
+async function refocus(el, ev) {
+  const tr = S.stream && S.stream.getVideoTracks()[0], c = camCapsOf(S.stream), one = k => (c[k] || []).includes("single-shot");
+  if (!tr || tr.readyState !== "live" || (!one("focusMode") && !one("exposureMode")) || !el.videoWidth) return restartCam();
+  const r = el.getBoundingClientRect(), k = Math.max(r.width / el.videoWidth, r.height / el.videoHeight), w = el.videoWidth * k, h = el.videoHeight * k, in01 = n => Math.min(1, Math.max(0, n));
+  const adv = [{ pointsOfInterest: [{ x: in01((ev.clientX - r.left - (r.width - w) / 2) / w), y: in01((ev.clientY - r.top - (r.height - h) / 2) / h) }] }];
+  if (one("focusMode")) adv.push({ focusMode: "single-shot" }); if (one("exposureMode")) adv.push({ exposureMode: "single-shot" }); if (S.torch) adv.push({ torch: true });
+  const ring = document.createElement("i"); ring.className = "fring"; ring.style.left = (ev.clientX - r.left) + "px"; ring.style.top = (ev.clientY - r.top) + "px"; el.parentNode.appendChild(ring); setTimeout(() => ring.remove(), 900);
+  try { await tr.applyConstraints({ advanced: adv }); } catch (e) {}
+  clearTimeout(S.focusT); S.focusT = setTimeout(() => { if (tr.readyState === "live") camTune(tr).catch(() => {}); }, 3000);
 }
 async function setTorch(on) { const tr = S.stream && S.stream.getVideoTracks()[0]; if (!tr) return; try { await tr.applyConstraints({ advanced: [{ torch: !!on }] }); S.torch = !!on; } catch (e) { S.torch = false; S.torchOK = false; } }
 const NIGHT_GAIN = 1.9;
 function gainPixels(x, w, h) { const im = x.getImageData(0, 0, w, h), d = im.data, lut = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) lut[i] = 255 * Math.pow(i / 255, 1 / NIGHT_GAIN); for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; } x.putImageData(im, 0, 0); }
-function attachCam() { const v = $("cam"); if (v && S.stream) { v.srcObject = S.stream; v.play().catch(() => {}); } }
-function closeCam() { if (S.stream) { S.stream.getTracks().forEach(x => x.stop()); S.stream = null; } }
+// ใช้ <video> ตัวเดิมข้ามการ render (กดเลือกคำตอบแล้วภาพไม่กะพริบ/ไม่เริ่มใหม่)
+function attachCam() { let v = $("cam"); if (!v || !S.stream) return; const old = S.vid; if (old && old !== v && old.srcObject === S.stream) { old.className = v.className; v.replaceWith(old); v = old; } else if (v.srcObject !== S.stream) v.srcObject = S.stream; S.vid = v; v.play().catch(() => {}); }
+function closeCam() { clearTimeout(S.focusT); S.vid = null; if (S.stream) { camStop(S.stream); S.stream = null; } }
 function wizardHTML() {
   const W = S.W, N = W.items.length;
   if (W.phase === "done") return `<div class="done"><div class="okc ${W.queued ? "warn" : ""}">${ic(W.queued ? "clock" : "check")}</div><h2>${esc(W.queued ? t("queued") : t("sentOk"))}</h2>${W.err ? `<p class="errTxt">${esc(W.err)}</p>` : ""}<button class="cta" data-act="finish">${esc(t("again"))}</button></div>`;
@@ -520,14 +569,14 @@ function wizardHTML() {
   const st = W.items[W.i], has = st.p && W.photos[st.p], ok = !!W.ans[st.k] && (!st.p || has), sub = L(st.sub);
   const opts = st.v.map((v, k) => `<button class="opt ${W.ans[st.k] === v ? "sel" : ""} ${k > 0 ? "isbad" : ""}" data-act="ans" data-v="${k}"><span class="rd"></span>${esc(L(st.l[k]))}${k > 0 ? ic("triangle-alert", "s") : ""}</button>`).join("");
   let cam = "";
-  if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" class="${S.night ? "night" : ""}" playsinline muted autoplay></video><div class="corners"></div><div class="camtools">${S.torchOK ? `<button class="ct ${S.torch ? "on" : ""}" data-act="torch" aria-label="${esc(t("torch"))}">${ic("zap")}</button>` : ""}<button class="ct ${S.night ? "on" : ""}" data-act="night" aria-label="${esc(t("night"))}">${ic("moon")}</button></div>`)}
+  if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" class="${S.night ? "night" : ""}" data-act="focus" playsinline muted autoplay></video><div class="corners"></div><div class="camtools">${S.torchOK ? `<button class="ct ${S.torch ? "on" : ""}" data-act="torch" aria-label="${esc(t("torch"))}">${ic("zap")}</button>` : ""}<button class="ct ${S.night ? "on" : ""}" data-act="night" aria-label="${esc(t("night"))}">${ic("moon")}</button></div>`)}
     <div class="camact">${has ? `<button class="ghost light" data-act="retake">${ic("rotate-ccw")}${esc(t("retake"))}</button>` : (W.camErr ? (C.ALLOW_FILE_FALLBACK ? `<button class="shutter-t" data-act="file">${ic("camera")}${esc(t("pickPhoto"))}</button>` : `<button class="shutter-t" data-act="retrycam">${esc(t("retry"))}</button>`) : `<button class="shutter" data-act="snap" aria-label="${esc(t("snap"))}"></button>`)}</div></div>
-    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint"))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t("nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
+    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint") + (W.camErr ? "" : " · " + t("camTap")))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t("nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
   else cam = `<p class="hint">${esc(t("noPhotoStep"))}</p>`;
   return `${head}<main class="view wv"><div class="qh"><span class="qi">${ic(st.ic || "circle-check")}</span><div><h2>${esc(L(st.t))}</h2>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><div class="opts">${opts}</div>${cam}</main>
   <footer class="wf"><button class="ghost" data-act="wback" ${W.i === 0 ? "disabled" : ""}>${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="wnext" ${ok ? "" : "disabled"}>${esc(W.i === N - 1 ? t("review") : t("next"))}${ic("chevron-right")}</button></footer>`;
 }
-function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { const fl = f.files[0]; f.value = ""; if (!fl) return; if (!C.ALLOW_FILE_FALLBACK && (!fl.lastModified || Math.abs(Date.now() - fl.lastModified) > 180000)) { S.W.nativeErr = true; render(); return; } S.W.nativeErr = false; const bm = await createImageBitmap(fl, { imageOrientation: "from-image" }).catch(() => createImageBitmap(fl)); stampAndStore(bm, bm.width, bm.height, C.ALLOW_FILE_FALLBACK ? "file" : "live", "native"); }; }
+function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { S.nativePick = false; const fl = f.files[0]; f.value = ""; if (!fl) return; if (!C.ALLOW_FILE_FALLBACK && (!fl.lastModified || Math.abs(Date.now() - fl.lastModified) > 180000)) { S.W.nativeErr = true; render(); return; } S.W.nativeErr = false; const bm = await createImageBitmap(fl, { imageOrientation: "from-image" }).catch(() => createImageBitmap(fl)); stampAndStore(bm, bm.width, bm.height, C.ALLOW_FILE_FALLBACK ? "file" : "live", "native"); }; }
 function stampAndStore(src, sw, sh, source, via) {
   const W = S.W, st = W.items[W.i], w = Math.min(C.PHOTO.maxWidth, sw), h = Math.round(sh * w / sw), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   const x = cv.getContext("2d", { willReadFrequently: !!(S.night && !via) }); x.drawImage(src, 0, 0, w, h); if (S.night && !via) { try { gainPixels(x, w, h); } catch (e) {} }
@@ -535,7 +584,7 @@ function stampAndStore(src, sw, sh, source, via) {
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = "top"; const bh = lines.length * (fs + 6) + 12; x.fillStyle = "rgba(0,0,0,.62)"; x.fillRect(0, h - bh, w, bh); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, 12, h - bh + 7 + i * (fs + 6)));
   W.photos[st.p] = cv.toDataURL("image/jpeg", C.PHOTO.quality);
   const tw = 320, tc = document.createElement("canvas"); tc.width = tw; tc.height = Math.round(h * tw / w); tc.getContext("2d").drawImage(cv, 0, 0, tc.width, tc.height); W.thumbs[st.p] = tc.toDataURL("image/jpeg", 0.6);
-  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source, via: via || "app", night: !!(S.night && !via), torch: !!S.torch };
+  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source, via: via || "app", night: !!(S.night && !via), torch: !!S.torch, cam: via ? "native" : S.camInfo };
   render();
 }
 async function sendAll() {
@@ -552,11 +601,17 @@ document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
   const a = el.dataset.act, v = el.dataset.v, W = S.W;
   switch (a) {
-    case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; if (v === "profile") B.pushOn().then(o => { if (S.pOn !== o) { S.pOn = o; if (S.sheet === "profile") render(); } }); break;
+    case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; S.pw = ""; S.pwErr = S.pwOk = ""; S.f.cur = S.f.nw = S.f.nw2 = ""; if (v === "profile") B.pushOn().then(o => { if (S.pOn !== o) { S.pOn = o; if (S.sheet === "profile") render(); } }); break;
     case "pushon": { try { await B.pushEnable(S.lang); S.pOn = true; S.err = ""; S.note = t("notifSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "pushoff": { await B.pushDisable(); S.pOn = false; S.err = ""; S.note = ""; break; }
     case "pushtest": { try { const r = await B.pushTest(); S.err = ""; S.note = r.some(c => c === 201) ? t("notifSent") : t("notifFail"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
     case "setmail": { try { const u = await B.setEmail((S.f.myemail != null ? S.f.myemail : (S.user.email || "")).trim()); S.user = { ...S.user, ...u }; S.f.myemail = u.email; S.err = ""; S.note = t("emailSaved"); } catch (x) { S.err = errMsg(x.code); S.note = ""; } break; }
+    case "pwopen": S.pw = v; S.pwErr = S.pwOk = ""; S.f.cur = S.f.nw = S.f.nw2 = ""; break;
+    case "pwsave": {
+      const cur = S.f.cur || "", nw = S.f.nw || ""; S.pwOk = "";
+      if (nw.length < 6) S.pwErr = t("eShort"); else if (nw !== (S.f.nw2 || "")) S.pwErr = t("pwNoMatch");
+      else try { if (S.pw === "pw") await B.setPassword(cur, nw); else await B.setAdminCode(cur, nw); S.pwOk = t(S.pw === "pw" ? "pwSaved" : "codeSaved"); S.pwErr = ""; S.pw = ""; S.f.cur = S.f.nw = S.f.nw2 = ""; } catch (x) { S.pwErr = errMsg(x.code); }
+      break; }
     case "sheetclose": if (el.classList.contains("sheet-bg") && e.target.closest("[data-stop]")) return; S.sheet = null; S.us = null; break;
     case "setlang": S.lang = v; ls.set("lang", v); S.sheet = null; break;
     case "settheme": S.theme = v; ls.set("theme", v); break;
@@ -590,7 +645,8 @@ document.addEventListener("click", async e => {
     case "retake": { const p = W.items[W.i].p; delete W.photos[p]; delete W.thumbs[p]; delete W.meta[p]; if (!S.stream) openCam(); break; }
     case "retrycam": W.camErr = false; closeCam(); render(); openCam(); return;
     case "file": $("file").click(); return;
-    case "native": $("file").click(); return;
+    case "native": S.nativePick = true; $("file").click(); return;
+    case "focus": await refocus(el, e); return;
     case "torch": await setTorch(!S.torch); break;
     case "night": S.night = !S.night; break;
     case "wnext": if (W.i < W.items.length - 1) W.i++; else W.phase = "review"; break;
@@ -654,7 +710,8 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && !S.user && 
 document.addEventListener("touchstart", e => { if (S.lb) tx = e.touches[0].clientX; }, { passive: true });
 document.addEventListener("touchend", e => { if (S.lb && tx != null) { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) lbMove(dx < 0 ? 1 : -1); } tx = null; }, { passive: true });
 addEventListener("online", () => { B.flush().then(() => load(true)); paintChips(); }); addEventListener("offline", paintChips);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.W && S.W.phase === "step" && !S.stream && !S.W.camErr && S.W.items[S.W.i].p) openCam(); });
+// พับแอป → ปิดกล้อง, กลับมา → เปิดใหม่ (ไม่งั้นภาพ/โฟกัสค้าง) ยกเว้นตอนไปใช้กล้องเครื่อง
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (!S.nativePick) closeCam(); return; } if (S.W && S.W.phase === "step" && !S.stream && !S.W.camErr && S.W.items[S.W.i].p) openCam(); });
 if ("serviceWorker" in navigator && B.mode !== "demo") {
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
   // เวอร์ชันใหม่เข้าคุมแล้ว → รีโหลดให้เองหนึ่งครั้ง (ไม่รีโหลดถ้ากำลังตรวจ/เปิดหน้าต่างค้าง)

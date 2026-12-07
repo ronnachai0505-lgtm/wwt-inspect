@@ -76,6 +76,8 @@ const Api = {
   async learn() { return await call("learn", {}); },
   async quizGet(lessonId) { return await call("quiz_get", { lessonId }); },
   async quizSubmit(lessonId, answers) { return await call("quiz_submit", { lessonId, answers }); },
+  async setPassword(oldPw, newPw) { const j = await call("set_password", { oldPassword: oldPw, newPassword: newPw }); ls.set("tok", j.token); },
+  async setAdminCode(password, newCode) { await call("set_admin_code", { password, newCode }); },
   async setEmail(email) { const j = await call("set_email", { email }); ls.set("usr", JSON.stringify(j.user)); return j.user; },
   pushSupported: pushOk,
   async pushOn() { if (!pushOk()) return false; try { const s = await (await regP()).pushManager.getSubscription(); return !!s && Notification.permission === "granted" && !!ls.get("pdk"); } catch (e) { return false; } },
