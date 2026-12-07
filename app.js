@@ -68,7 +68,9 @@ async function load(force) {
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
 function forceLogout() { try { localStorage.removeItem("wwtSysLast"); } catch (e) {} S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
-async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; await loadAreas(); render(); await load(true); B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); setTimeout(sysPrefetch, 2500); }
+// เข้าแอปทันทีด้วยพื้นที่ที่จำไว้ในเครื่อง แล้วโหลดของจริง (พื้นที่ + รายงาน) พร้อมกันเบื้องหลัง
+function cachedAreas() { try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (e) { S.areas = []; } if (!S.areas.length) S.areas = [window.WWT_AREA]; if (!activeAreas().some(a => a.id === S.areaId)) S.areaId = (activeAreas()[0] || window.WWT_AREA).id; }
+async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; cachedAreas(); render(); await Promise.all([loadAreas().then(() => { if (S.user && !S.W) render(); }), load(true)]); if (!S.user) return; B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); setTimeout(sysPrefetch, 2500); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -651,7 +653,7 @@ document.addEventListener("click", async e => {
     case "settheme": S.theme = v; ls.set("theme", v); break;
     case "authview": S.authView = v; S.err = ""; break;
     case "showpw": S.f.show = !S.f.show; break;
-    case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; await afterLogin(); }); return; }
+    case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; afterLogin(); }); return; }
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
     case "logout": try { localStorage.removeItem("wwtSysLast"); } catch (e) {} await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
