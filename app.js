@@ -216,7 +216,8 @@ let sysFlight = null;   // คำขอ "วันล่าสุด" ที่�
 const sysLatest = () => sysFlight || (sysFlight = B.wwtDay("", SYS_N).finally(() => { sysFlight = null; }));
 async function sysPrefetch() { if (!S.user || SYS_TABS.includes(S.tab)) return; const u = S.user.code; try { const r = await sysLatest(); if (!S.user || S.user.code !== u) return; sysPut(r); if (S.sys.date == null && (!S.sys.data || S.sys.stale)) { S.sys.data = sysSlice(r.date).view; S.sys.stale = false; } sysKeep(r); } catch (e) {} }
 // วาดใหม่ แต่ถ้าผู้ใช้กำลังเปิดตัวเลือกวันที่อยู่ ให้รอจนปิดก่อน (กันตัวเลือกบน iPhone หลุด)
-function sysRender() { if (S.W || !SYS_TABS.includes(S.tab)) return; const a = document.activeElement; if (a && a.id === "sdp") { a.addEventListener("blur", sysRender, { once: true }); return; } render(); }
+function sysRender() { if (S.W || !SYS_TABS.includes(S.tab)) return; const a = document.activeElement; if (a && a.id === "sdp") { a.addEventListener("blur", sysRender, { once: true }); clearTimeout(sdpWait); sdpWait = setTimeout(() => { if (document.activeElement === a) { a.blur(); } }, 8000); return; } clearTimeout(sdpWait); render(); }
+let sdpWait = null;
 let sysSeq = 0;   // คำตอบที่มาช้ากว่าการเลือกครั้งใหม่จะไม่ทับหน้าจอ
 async function loadSys(tab, force) {
   const Y = S.sys; if (!S.user) return;
@@ -432,7 +433,7 @@ function pwHTML() {
 const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="off" autocapitalize="off">`;
 
 // ---------- ล็อกอิน / สมัคร ----------
-const langLbl = l => l.id === "th" ? l.name : `<span class="lw lw-${l.id}" role="img" aria-label="${l.name}"></span>`;
+const langLbl = l => l.id === "th" ? l.name : `<span class="lngw lngw-${l.id}" role="img" aria-label="${l.name}"></span>`;
 function authHTML() {
   const sv = S.authView, demo = B.mode === "demo";
   const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${langLbl(l)}</button>`).join("")}</div></div>`;
@@ -649,12 +650,12 @@ function wizardHTML() {
   let cam = "";
   if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" class="${S.night ? "night" : ""}" data-act="focus" playsinline muted autoplay></video><div class="corners"></div><div class="camtools">${S.torchOK ? `<button class="ct ${S.torch ? "on" : ""}" data-act="torch" aria-label="${esc(t("torch"))}">${ic("zap")}</button>` : ""}<button class="ct ${S.night ? "on" : ""}" data-act="night" aria-label="${esc(t("night"))}">${ic("moon")}</button></div>`)}
     <div class="camact">${has ? `<button class="ghost light" data-act="retake">${ic("rotate-ccw")}${esc(t("retake"))}</button>` : (W.camErr ? (C.ALLOW_FILE_FALLBACK ? `<button class="shutter-t" data-act="file">${ic("camera")}${esc(t("pickPhoto"))}</button>` : `<button class="shutter-t" data-act="retrycam">${esc(t("retry"))}</button>`) : `<button class="shutter" data-act="snap" aria-label="${esc(t("snap"))}"></button>`)}</div></div>
-    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint") + (W.camErr ? "" : " · " + t("camTap")))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t("nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
+    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint") + (W.camErr ? "" : " · " + t("camTap")))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t(W.nativeErr === "bad" ? "nativeBad" : "nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
   else cam = `<p class="hint">${esc(t("noPhotoStep"))}</p>`;
   return `${head}<main class="view wv"><div class="qh"><span class="qi">${ic(st.ic || "circle-check")}</span><div><h2>${esc(L(st.t))}</h2>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><div class="opts">${opts}</div>${cam}</main>
   <footer class="wf"><button class="ghost" data-act="wback" ${W.i === 0 ? "disabled" : ""}>${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="wnext" ${ok ? "" : "disabled"}>${esc(W.i === N - 1 ? t("review") : t("next"))}${ic("chevron-right")}</button></footer>`;
 }
-function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { S.nativePick = false; const fl = f.files[0]; f.value = ""; if (!fl) return; if (!C.ALLOW_FILE_FALLBACK && (!fl.lastModified || Math.abs(Date.now() - fl.lastModified) > 180000)) { S.W.nativeErr = true; render(); return; } S.W.nativeErr = false; const bm = await createImageBitmap(fl, { imageOrientation: "from-image" }).catch(() => createImageBitmap(fl)); stampAndStore(bm, bm.width, bm.height, C.ALLOW_FILE_FALLBACK ? "file" : "live", "native"); }; }
+function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = () => { S.W.note = n.value; }; const f = $("file"); if (f) f.onchange = async () => { S.nativePick = false; const fl = f.files[0]; f.value = ""; if (!fl) return; if (!C.ALLOW_FILE_FALLBACK && (!fl.lastModified || Math.abs(Date.now() - fl.lastModified) > 180000)) { S.W.nativeErr = true; render(); return; } S.W.nativeErr = false; const bm = await createImageBitmap(fl, { imageOrientation: "from-image" }).catch(() => createImageBitmap(fl)).catch(() => null); if (!S.W) return; if (!bm) { S.W.nativeErr = "bad"; render(); return; } stampAndStore(bm, bm.width, bm.height, C.ALLOW_FILE_FALLBACK ? "file" : "live", "native"); }; }
 function stampAndStore(src, sw, sh, source, via) {
   const W = S.W, st = W.items[W.i], w = Math.min(C.PHOTO.maxWidth, sw), h = Math.round(sh * w / sw), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   const x = cv.getContext("2d", { willReadFrequently: !!(S.night && !via) }); x.drawImage(src, 0, 0, w, h); if (S.night && !via) { try { gainPixels(x, w, h); } catch (e) {} }
@@ -719,7 +720,7 @@ document.addEventListener("click", async e => {
     // wizard
     case "leave": W.confirmLeave = true; break; case "leaveno": W.confirmLeave = false; break; case "leaveyes": closeCam(); S.W = null; break;
     case "ans": W.ans[W.items[W.i].k] = W.items[W.i].v[+v]; break;
-    case "snap": { const vd = $("cam"); if (!vd || !vd.videoWidth) { W.camErr = true; break; } stampAndStore(vd, vd.videoWidth, vd.videoHeight, "live"); return; }
+    case "snap": { const vd = $("cam"); if (!vd) { W.camErr = true; break; } if (!vd.videoWidth) return; stampAndStore(vd, vd.videoWidth, vd.videoHeight, "live"); return; }
     case "retake": { const p = W.items[W.i].p; delete W.photos[p]; delete W.thumbs[p]; delete W.meta[p]; if (!S.stream) openCam(); break; }
     case "retrycam": W.camErr = false; closeCam(); render(); openCam(); return;
     case "file": $("file").click(); return;

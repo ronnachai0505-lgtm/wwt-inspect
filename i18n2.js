@@ -48,9 +48,9 @@ const addSent = {
 };
 for (const l of ["th", "my", "zh"]) Object.assign(T[l], addSent[l]);
 const addSlow = {
-  th: { sUpdating: "กำลังอัปเดตค่าล่าสุด…", sSlow: "เซิร์ฟเวอร์ Google ตอบช้า รอสักครู่หรือกดลองใหม่" },
-  my: { sUpdating: "နောက်ဆုံးတန်ဖိုးများ ရယူနေသည်…", sSlow: "Google ဆာဗာ တုံ့ပြန်မှုနှေးနေသည်၊ ခဏစောင့်ပါ သို့မဟုတ် ထပ်ကြိုးစားပါ" },
-  zh: { sUpdating: "正在更新最新数据…", sSlow: "Google 服务器响应较慢，请稍候或重试" }
+  th: { sUpdating: "กำลังอัปเดตค่าล่าสุด…", sSlow: "เซิร์ฟเวอร์ Google ตอบช้า รอสักครู่หรือกดลองใหม่", nativeBad: "เปิดไฟล์รูปนี้ไม่ได้ ให้ถ่ายใหม่อีกครั้ง" },
+  my: { sUpdating: "နောက်ဆုံးတန်ဖိုးများ ရယူနေသည်…", sSlow: "Google ဆာဗာ တုံ့ပြန်မှုနှေးနေသည်၊ ခဏစောင့်ပါ သို့မဟုတ် ထပ်ကြိုးစားပါ", nativeBad: "ဤဓာတ်ပုံကို ဖွင့်၍မရပါ၊ ထပ်ရိုက်ပါ" },
+  zh: { sUpdating: "正在更新最新数据…", sSlow: "Google 服务器响应较慢，请稍候或重试", nativeBad: "无法打开这张照片，请重新拍摄" }
 };
 for (const l of ["th", "my", "zh"]) Object.assign(T[l], addSlow[l]);
 const add3 = {
