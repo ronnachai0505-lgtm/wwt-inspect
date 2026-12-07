@@ -62,15 +62,17 @@ async function loadAreas() {
 }
 async function load(force) {
   if (!S.user || (!force && S.reports && Date.now() - S.loadedAt < 45000)) return;
-  try { S.reports = await B.summary(); S.loadErr = false; S.loadedAt = Date.now(); } catch (e) { if (e.code === "auth") return forceLogout(); S.loadErr = true; }
+  try { S.reports = await B.summary(); S.loadErr = false; S.loadedAt = Date.now(); S.repStale = false; ls.set("repsCache", JSON.stringify(S.reports.slice(0, 150))); } catch (e) { if (e.code === "auth") return forceLogout(); S.loadErr = true; }
   S.pending = await B.pending(); if (!S.W) render();
 }
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
 function forceLogout() { S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+// รายงานที่จำไว้: การ์ดภารกิจ/สรุปขึ้นทันที ระหว่างดึงของจริง (repStale = ยังไม่ยืนยันกับเซิร์ฟเวอร์)
+function repsFromCache() { let c = null; try { c = JSON.parse(ls.get("repsCache") || "null"); } catch (e) {} S.reports = Array.isArray(c) ? c : null; S.repStale = true; }
 // เข้าแอปทันทีด้วยพื้นที่ที่จำไว้ในเครื่อง แล้วโหลดของจริง (พื้นที่ + รายงาน) พร้อมกันเบื้องหลัง
 function cachedAreas() { try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (e) { S.areas = []; } if (!S.areas.length) S.areas = [window.WWT_AREA]; if (!activeAreas().some(a => a.id === S.areaId)) S.areaId = (activeAreas()[0] || window.WWT_AREA).id; }
-async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; cachedAreas(); render(); sysPrefetch(); await Promise.all([loadAreas().then(() => { if (S.user && !S.W) render(); }), load(true)]); if (!S.user) return; B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); }
+async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; repsFromCache(); cachedAreas(); render(); sysPrefetch(); await Promise.all([loadAreas().then(() => { if (S.user && !S.W) render(); }), load(true)]); if (!S.user) return; B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -125,7 +127,7 @@ const mods = () => MODS.filter(m => !m.admin || isAdmin());
 const SHIFT = { m: 7, n: 19 };   // ต้องตรงกับชีท ตั้งค่า!B18/B19
 function shiftStartMs(now = Date.now()) { const l = now + 7 * 36e5, day = Math.floor(l / 864e5) * 864e5, hr = (l - day) / 36e5; const s = hr >= SHIFT.m && hr < SHIFT.n ? day + SHIFT.m * 36e5 : (hr >= SHIFT.n ? day : day - 864e5) + SHIFT.n * 36e5; return s - 7 * 36e5; }
 let dueShown = false;
-function dueStart() { if (!S.user || !S.reports || S.loadErr) return 0; const st = shiftStartMs(); return Date.now() >= st + 72e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
+function dueStart() { if (!S.user || !S.reports || S.loadErr || S.repStale) return 0; const st = shiftStartMs(); return Date.now() >= st + 72e5 && !S.reports.some(r => r.ts >= st) ? st : 0; }
 function dueHTML() {
   const st = dueStart(); dueShown = !!st; if (!st) return "";
   const hr = Math.floor((((st + 7 * 36e5) % 864e5) / 36e5)), isM = hr === SHIFT.m;
@@ -136,7 +138,7 @@ setInterval(() => { if (!S.user || S.W || S.sheet) return; if (!!dueStart() !== 
 function missionHTML() {
   const sh = shiftNow(), tg = C.TARGET_PER_SHIFT || 2, n = S.reports ? S.reports.filter(r => r.ts >= sh.start && r.ts < sh.end).length : 0;
   const st = n >= tg ? "s2" : n > 0 ? "s1" : "s0", left = Math.max(0, tg - n), pct = Math.min(100, Math.round(n / tg * 100));
-  return `<section class="msn" aria-label="${esc(t("misT"))}"><div class="msnp ${st}">${SCENE_PLANT}</div><div class="mt"><small>${esc(t(sh.id === "morning" ? "misM" : "misN"))}</small><b>${esc(t("misCnt").replace("{n}", n).replace("{t}", tg))}</b><span>${esc(left ? t("misLeft").replace("{k}", left) : t("misDone"))}</span><div class="msbar"><i style="width:${pct}%"></i></div></div></section>`;
+  return `<section class="msn" aria-label="${esc(t("misT"))}"><div class="msnp ${st}">${SCENE_PLANT}</div><div class="mt"><small>${esc(t(sh.id === "morning" ? "misM" : "misN"))}</small><b>${esc(S.reports ? t("misCnt").replace("{n}", n).replace("{t}", tg) : t("sLoading"))}</b><span>${esc(!S.reports ? "" : S.repStale && !S.loadErr ? t("sUpdating") : left ? t("misLeft").replace("{k}", left) : t("misDone"))}</span><div class="msbar"><i style="width:${pct}%"></i></div></div></section>`;
 }
 function hubHTML() {
   return `${dueHTML()}<section class="hero fh eh"><div class="hero-l"><div class="eyebrow">${esc(t("app"))}</div><h1>${esc(t("hello"))} ${esc(S.user.name.split(" ")[0])}</h1><div class="sub">${esc(t("envTag"))}</div><div class="chips">${chipsHTML()}</div></div>${SCENE_HOME}</section>
@@ -771,6 +773,7 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
   if (cu) {   // ล็อกอินค้างไว้: แสดงหน้าเดิมทันที แล้วตรวจกับเซิร์ฟเวอร์เบื้องหลัง
     S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn", "sys", "systr", "syschem"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
     try { const ac = JSON.parse(ls.get("areasCache") || "null"); if (ac && ac.length) S.areas = ac; } catch (e) {}
+    repsFromCache();
     render();
     try { const u = await B.restore(); if (u) { S.user = u; const p = afterLogin(true); if (SYS_TABS.includes(S.tab)) loadSys(S.tab); await p; if (S.tab === "learn") loadLearn(); } else forceLogout(); }
     catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์ช้า: ใช้ข้อมูลที่จำไว้ต่อ */ S.pending = await B.pending().catch(() => 0); render(); }
