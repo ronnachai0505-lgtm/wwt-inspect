@@ -67,10 +67,10 @@ async function load(force) {
 }
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
-function forceLogout() { try { localStorage.removeItem("wwtSysLast"); } catch (e) {} S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+function forceLogout() { S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
 // เข้าแอปทันทีด้วยพื้นที่ที่จำไว้ในเครื่อง แล้วโหลดของจริง (พื้นที่ + รายงาน) พร้อมกันเบื้องหลัง
 function cachedAreas() { try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (e) { S.areas = []; } if (!S.areas.length) S.areas = [window.WWT_AREA]; if (!activeAreas().some(a => a.id === S.areaId)) S.areaId = (activeAreas()[0] || window.WWT_AREA).id; }
-async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; cachedAreas(); render(); await Promise.all([loadAreas().then(() => { if (S.user && !S.W) render(); }), load(true)]); if (!S.user) return; B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); setTimeout(sysPrefetch, 2500); }
+async function afterLogin(keepTab) { S.F.date = ""; S.F.page = 1; if (!keepTab) S.tab = "home"; S.reports = null; cachedAreas(); render(); sysPrefetch(); await Promise.all([loadAreas().then(() => { if (S.user && !S.W) render(); }), load(true)]); if (!S.user) return; B.flush(); if (isAdmin()) loadAdmin(); setTimeout(loadLearn, 800); }
 async function loadAdmin() { try { S.adm.users = await B.adminUsers(); S.adm.err = ""; } catch (e) { S.adm.err = errMsg(e.code); } if (S.tab === "admin" && !S.W) render(); }
 
 
@@ -192,8 +192,13 @@ function sysWarn(r) {
   if (!nz(d.t[4][0]) && !nz(L.pHmin) && (d.t[4][0] < L.pHmin || d.t[4][0] > L.pHmax)) w.push(t("sBadOut").replace("{f}", "pH"));
   return w;
 }
-const SYS_CK = "wwtSysLast";
-async function sysPrefetch() { if (!S.user || S.sys.data || SYS_TABS.includes(S.tab)) return; try { const r = await B.wwtDay(""); if (!S.sys.data) { S.sys.data = r; S.sys.date = r.date; S.sys.at = Date.now(); } try { localStorage.setItem(SYS_CK, JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} } catch (e) {} }
+// จำค่าล่าสุดแยกตามผู้ใช้ (อยู่ข้ามการออกจากระบบ) จะได้เห็นทันทีระหว่างรอเซิร์ฟเวอร์
+const sysCk = () => "wwtSys:" + (S.user ? S.user.code : "");
+const sysKeep = r => { try { localStorage.setItem(sysCk(), JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} };
+function sysFromCache() { const Y = S.sys; if (Y.data) return; try { const c = JSON.parse(localStorage.getItem(sysCk()) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 3 * 864e5) { Y.data = c; Y.date = null; Y.at = 0; Y.stale = true; } } catch (e) {} }
+let sysFlight = null;   // คำขอ "วันล่าสุด" ที่กำลังรออยู่ ใช้ร่วมกัน ไม่ยิงซ้ำ
+const sysLatest = () => sysFlight || (sysFlight = B.wwtDay("").finally(() => { sysFlight = null; }));
+async function sysPrefetch() { if (!S.user || SYS_TABS.includes(S.tab)) return; const u = S.user.code; try { const r = await sysLatest(); if (!S.user || S.user.code !== u) return; if (!S.sys.data || S.sys.stale) { S.sys.data = r; S.sys.date = r.date; S.sys.at = Date.now(); S.sys.stale = false; } sysKeep(r); } catch (e) {} }
 async function loadSys(tab, force) {
   const Y = S.sys; if (!S.user) return;
   const entry = tab === "sysin";
@@ -201,16 +206,17 @@ async function loadSys(tab, force) {
     const d = Y.inDate || (Y.inDate = bkkToday());
     if (!force && Y.inData && Y.inData.date === d && Date.now() - Y.inAt < 20000) return;
   } else if (!force && Y.data && (Y.date == null || Y.data.date === Y.date) && Date.now() - Y.at < 30000) return;
-  if (!entry && !Y.data && !force) { try { const c = JSON.parse(localStorage.getItem(SYS_CK) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 864e5) { Y.data = c; Y.date = c.date; Y.at = 0; } } catch (e) {} }   // โชว์ค่าล่าสุดทันที แล้วโหลดใหม่ตามหลัง
-  Y.busy = !Y.data; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
+  if (!entry && !force) sysFromCache();   // โชว์ค่าล่าสุดทันที แล้วโหลดใหม่ตามหลัง
+  Y.busy = !Y.data; Y.slow = false; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
+  const slow = setTimeout(() => { if (S.user && !S.W && SYS_TABS.includes(S.tab) && (Y.busy || Y.stale)) { Y.slow = true; render(); } }, 12000);
   try {
     if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = []; }
-    else { const r = await B.wwtDay(Y.date); Y.data = r; Y.date = r.date; Y.at = Date.now(); if (r.date === r.last || Y.date === r.last) try { localStorage.setItem(SYS_CK, JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} }
+    else { const r = await (Y.date || force ? B.wwtDay(Y.date) : sysLatest()); Y.data = r; Y.date = r.date; Y.at = Date.now(); Y.stale = false; if (r.date === r.last) sysKeep(r); }
   } catch (e) { if (e.code === "auth") return forceLogout(); Y.err = sysErr(e); }
-  Y.busy = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
+  clearTimeout(slow); Y.busy = false; Y.slow = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
 }
 const sysErrBox = () => S.sys.err ? `<div class="errbox">${esc(S.sys.err)}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : "";
-const sysBusy = () => S.sys.busy ? `<div class="hint">${esc(t("sLoading"))}</div>` : "";
+const sysBusy = () => S.sys.slow ? `<div class="errbox">${esc(t("sSlow"))}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : S.sys.busy ? `<div class="hint">${esc(t("sLoading"))}</div>` : S.sys.stale && !S.sys.err ? `<div class="hint">${esc(t("sUpdating"))}</div>` : "";
 function sysDateBar(d, data) {
   const today = data.today, prev = d.d > "2026-01-01", next = d.d < today;
   return `<div class="sdate"><button class="iconbtn" data-act="sysday" data-v="-1" aria-label="${esc(t("sPrevDay"))}" ${prev ? "" : "disabled"}>${ic("chevron-left")}</button><div><b>${esc(fmtYmd(d.d))}</b><small>${esc(t("sLastDate"))}: ${esc(fmtYmd(data.last))}</small></div><button class="iconbtn" data-act="sysday" data-v="1" aria-label="${esc(t("sNextDay"))}" ${next ? "" : "disabled"}>${ic("chevron-right")}</button></div>`;
@@ -656,7 +662,7 @@ document.addEventListener("click", async e => {
     case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; afterLogin(); }); return; }
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
-    case "logout": try { localStorage.removeItem("wwtSysLast"); } catch (e) {} await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
+    case "logout": S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
@@ -766,7 +772,7 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
     S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn", "sys", "systr", "syschem"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
     try { const ac = JSON.parse(ls.get("areasCache") || "null"); if (ac && ac.length) S.areas = ac; } catch (e) {}
     render();
-    try { const u = await B.restore(); if (u) { S.user = u; await afterLogin(true); if (S.tab === "learn") loadLearn(); else if (SYS_TABS.includes(S.tab)) loadSys(S.tab); } else forceLogout(); }
+    try { const u = await B.restore(); if (u) { S.user = u; const p = afterLogin(true); if (SYS_TABS.includes(S.tab)) loadSys(S.tab); await p; if (S.tab === "learn") loadLearn(); } else forceLogout(); }
     catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์ช้า: ใช้ข้อมูลที่จำไว้ต่อ */ S.pending = await B.pending().catch(() => 0); render(); }
   } else { const u = await B.restore().catch(() => null); if (u) { S.user = u; await afterLogin(); } else render(); }
   setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
