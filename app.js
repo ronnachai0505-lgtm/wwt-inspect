@@ -508,12 +508,13 @@ async function camStream() {
   if (saved) { try { return await camGet({ deviceId: { exact: saved } }); } catch (e) { ls.set("camId", ""); } }
   let s = await camGet(back);
   if (!/Android/i.test(navigator.userAgent) || S.lensTried) return s;
-  S.lensTried = true; await pause(400); if (hasAF(s)) return s;
+  const keep = x => { try { ls.set("camId", x.getVideoTracks()[0].getSettings().deviceId || ""); } catch (e) {} return x; };   // ค้นเลนส์ครั้งเดียวต่อเครื่อง
+  S.lensTried = true; await pause(400); if (hasAF(s)) return keep(s);
   let others = [];
   try { const cur = s.getVideoTracks()[0].getSettings().deviceId; others = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId !== cur && /back|rear|environment/i.test(d.label)); } catch (e) {}
-  if (!others.length) return s;
+  if (!others.length) return keep(s);
   for (const d of others) { camStop(s); try { s = await camGet({ deviceId: { exact: d.deviceId } }); await pause(400); if (hasAF(s)) { ls.set("camId", d.deviceId); return s; } } catch (e) {} }
-  camStop(s); return camGet(back);
+  camStop(s); return keep(await camGet(back));
 }
 async function openCam() {
   if (S.stream || S.camOpening || !S.W) return;
