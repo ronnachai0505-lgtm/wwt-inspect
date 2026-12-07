@@ -308,23 +308,25 @@ async function ehsLoad(full) {
   clearTimeout(E.timer);
   try {
     if (full) { E.pv = null; E.err = ""; render(); E.pv = await B.ehsPreview(); }
-    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90]);
+    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90, st.canReal]);
     E.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
   } catch (x) { if (x.code === "auth") return forceLogout(); E.err = ehsErr(x.code); if (S.sheet === "ehs") render(); }
   if (S.sheet === "ehs" && S.ehs === E) E.timer = setTimeout(() => ehsLoad(false), 5000);
 }
-const ehsErr = c => ({ ehschanged: t("ehsChanged"), ehsblocked: t("ehsBlocked"), ehsbusy: t("ehsBusyT") }[c] || errMsg(c));
+const ehsErr = c => ({ ehsnopc: t("ehsPcOff"), ehschanged: t("ehsChanged"), ehsblocked: t("ehsBlocked"), ehsbusy: t("ehsBusyT") }[c] || errMsg(c));
 function ehsHTML() {
   const E = S.ehs || {}, pv = E.pv, st = E.st, job = st && st.job;
   const pair = st && st.pair ? `<div class="warnbox"><b>${esc(t("ehsPairQ"))}</b><p class="mono ehscode">${esc(st.pair)}</p><small>${esc(t("ehsPairHint"))}</small><button class="cta sm" data-act="ehspair" data-v="${esc(st.pair)}">${esc(t("approve"))}</button></div>` : "";
   const pc = st ? `<p class="${st.seen != null && st.seen <= 90 ? "okTxt" : "hint"}">${esc(t(!st.paired ? "ehsNoPc" : st.seen != null && st.seen <= 90 ? "ehsPcOn" : "ehsPcOff"))}</p>` : "";
   const forms = pv ? ["form1", "form2", "form3"].filter(k => pv.forms[k]).map(k => `<details class="ehsf" ${pv.blocked[k] ? "open" : ""}><summary><b>${esc(t("ehs_" + k))}</b>${pv.blocked[k] ? ic("triangle-alert", "s") : ic("circle-check", "s")}</summary>${pv.blocked[k] ? `<p class="errTxt">${esc(pv.blocked[k])}</p>` : ""}<dl>${Object.entries(pv.forms[k]).map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${v === null ? "—" : esc(String(v))}</dd></div>`).join("")}</dl></details>`).join("") : "";
-  const res = job ? `<div class="okbox ehsres"><div><b>${esc(t("ehsS_" + job.status))}</b> · ${esc(job.date)}${(job.results || []).map(r => `<p>${r.n ? esc(t("ehs_form" + r.n)) + ": " : ""}${r.ok ? esc(t("ehsMatch")) : esc(r.msg)}${r.dup ? " · " + esc(t("ehsDup")) : ""}${r.unchanged === false ? " · " + esc(t("ehsCheckWeb")) : ""}</p>`).join("")}</div></div>` : "";
+  const res = job ? `<div class="okbox ehsres"><div><b>${esc(t(job.status === "done" && job.mode === "real" ? "ehsS_sent" : "ehsS_" + job.status))}</b> · ${esc(job.date)}${(job.results || []).map(r => `<p>${r.n ? esc(t("ehs_form" + r.n)) + ": " : ""}${r.sent ? esc(t("ehsSent") + " " + (r.record || "")) : r.dup && job.mode === "real" ? esc(t("ehsDup") + " · " + t("ehsNotSent")) : r.ok ? esc(t("ehsMatch")) : esc(r.msg)}${r.dup && job.mode !== "real" ? " · " + esc(t("ehsDup")) : ""}${r.unchanged === false ? " · " + esc(t("ehsCheckWeb")) : ""}</p>`).join("")}</div></div>` : "";
   const can = pv && st && st.paired && !ehsBusy(st) && !E.sending && ["form1", "form2", "form3"].some(k => pv.forms[k] && !pv.blocked[k]);
-  return `<h3>${esc(t("ehsT"))}</h3><p class="warnTxt">${ic("triangle-alert", "s")}${esc(t("ehsTrialOnly"))}</p>${pair}${pc}
+  return `<h3>${esc(t("ehsT"))}</h3><p class="hint">${esc(t("ehsModes"))}</p>${pair}${pc}
   ${pv ? `<p class="hint">${esc(t("ehsData"))} ${esc(pv.date)}</p>${pv.warnings.map(w => `<p class="hint">${esc(w)}</p>`).join("")}${forms}` : (E.err ? "" : `<p class="hint">…</p>`)}
   ${res}${E.err ? `<p class="errTxt">${esc(E.err)}</p>` : ""}
-  <div class="row"><button class="ghost" data-act="sheetclose">${esc(t("close"))}</button><button class="cta" data-act="ehsrun" ${can ? "" : "disabled"}>${esc(t("ehsRun"))}</button></div>`;
+  ${E.confirm && can ? `<div class="warnbox ehsconf"><b>${esc(t("ehsConfT"))} ${esc(pv.date)}</b><ul>${["form1", "form2", "form3"].filter(k => pv.forms[k] && !pv.blocked[k]).map(k => `<li>${esc(t("ehs_" + k))}</li>`).join("")}</ul><p class="errTxt">${esc(t("ehsNoUndo"))}</p><div class="row"><button class="ghost" data-act="ehsconf" data-v="">${esc(t("cancel"))}</button><button class="cta bad" data-act="ehsrun" data-v="real">${esc(t("ehsConfYes"))}</button></div></div>`
+  : `<div class="row"><button class="cta" data-act="ehsrun" data-v="dry" ${can ? "" : "disabled"}>${esc(t("ehsRun"))}</button><button class="cta bad" data-act="ehsconf" data-v="1" ${can && st.canReal ? "" : "disabled"}>${esc(t("ehsReal"))}</button></div>`}
+  <button class="ghost wide" data-act="sheetclose">${esc(t("close"))}</button>`;
 }
 function sysView() { const T = S.tab; return T === "systr" ? sysTrHTML() : T === "syschem" ? sysChemHTML() : T === "sysin" ? sysInHTML() : sysNowHTML(); }
 
@@ -686,7 +688,8 @@ document.addEventListener("click", async e => {
     case "sysreload": loadSys(S.tab, true); return;
     case "ehsopen": if (!isAdmin()) return; clearTimeout(S.ehs && S.ehs.timer); S.ehs = {}; S.sheet = "ehs"; ehsLoad(true); return;
     case "ehspair": { const E = S.ehs; try { await B.ehsPairOk(v); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
-    case "ehsrun": { const E = S.ehs; if (!E || !E.pv || E.sending) return; E.sending = true; E.err = ""; try { await B.ehsRequest(E.pv.forms); } catch (x) { E.err = ehsErr(x.code); if (x.code === "ehschanged") { E.sending = false; await ehsLoad(true); E.err = ehsErr(x.code); render(); return; } } E.sending = false; E.sig = ""; render(); ehsLoad(false); return; }
+    case "ehsconf": if (S.ehs) { S.ehs.confirm = !!v; render(); } return;
+    case "ehsrun": { const E = S.ehs; if (!E || !E.pv || E.sending) return; const mode = v === "real" && E.confirm ? "real" : "dry"; E.confirm = false; E.sending = true; E.err = ""; render(); try { await B.ehsRequest(E.pv.forms, mode); } catch (x) { E.err = ehsErr(x.code); if (x.code === "ehschanged") { E.sending = false; await ehsLoad(true); E.err = ehsErr(x.code); render(); return; } } E.sending = false; E.sig = ""; render(); ehsLoad(false); return; }
     case "syssave": {
       const Y = S.sys; if (Y.busy || !isAdmin()) return;
       if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
