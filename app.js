@@ -308,11 +308,13 @@ async function ehsLoad(full) {
   clearTimeout(E.timer);
   try {
     if (full) { E.pv = null; E.err = ""; render(); E.pv = await B.ehsPreview(); }
-    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90, st.canReal]);
+    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90, st.canReal, st.sent]);
     E.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
   } catch (x) { if (x.code === "auth") return forceLogout(); E.err = ehsErr(x.code); if (S.sheet === "ehs") render(); }
-  if (S.sheet === "ehs" && S.ehs === E) E.timer = setTimeout(() => ehsLoad(false), 5000);
+  // ถามต่อเฉพาะตอนยังมีอะไรเปลี่ยนได้: ส่งครบแล้วหยุด; จอดับ/สลับแอปให้ถามห่างขึ้น
+  if (S.sheet === "ehs" && S.ehs === E && !(E.st && E.st.sent && E.st.sent.all)) E.timer = setTimeout(() => document.hidden ? ehsLoad.idle(E) : ehsLoad(false), 5000);
 }
+ehsLoad.idle = E => { if (S.sheet === "ehs" && S.ehs === E) E.timer = setTimeout(() => document.hidden ? ehsLoad.idle(E) : ehsLoad(false), 5000); };
 const ehsErr = c => ({ ehsnopc: t("ehsPcOff"), ehschanged: t("ehsChanged"), ehsblocked: t("ehsBlocked"), ehsbusy: t("ehsBusyT") }[c] || errMsg(c));
 function ehsHTML() {
   const E = S.ehs || {}, pv = E.pv, st = E.st, job = st && st.job;
@@ -361,10 +363,10 @@ function paint() {
 function sheetHTML() {
   if (!S.sheet) return "";
   const sh = S.sheet, bg = c => `<div class="sheet-bg" data-act="sheetclose"><div class="sheet" data-stop>${c}</div></div>`;
-  if (sh === "lang") return bg(LANGS.map(l => `<button class="lang ${l.id === S.lang ? "sel" : ""}" data-act="setlang" data-v="${l.id}">${l.name}${l.id === S.lang ? ic("check") : ""}</button>`).join(""));
+  if (sh === "lang") return bg(LANGS.map(l => `<button class="lang ${l.id === S.lang ? "sel" : ""}" data-act="setlang" data-v="${l.id}">${langLbl(l)}${l.id === S.lang ? ic("check") : ""}</button>`).join(""));
   if (sh === "profile" && S.user) return bg(`<div class="pro"><div class="avatar big">${esc(S.user.name.charAt(0).toUpperCase())}</div><div><b>${esc(S.user.name)}</b><small>${esc(S.user.code)} · ${esc(t(S.user.role === "admin" ? "roleAdmin" : "roleStaff"))}</small></div></div>
     <div class="lbl">${esc(t("themeT"))}</div><div class="segc">${[["auto", "themeAuto"], ["light", "themeLight"], ["dark", "themeDark"]].map(([k, l]) => `<button class="${S.theme === k ? "on" : ""}" data-act="settheme" data-v="${k}">${esc(t(l))}</button>`).join("")}</div>
-    <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div>
+    <div class="lbl">${esc(t("langT"))}</div><div class="segc">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${langLbl(l)}</button>`).join("")}</div>
     <div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.myemail" placeholder="name@gmail.com" value="${esc(S.f.myemail != null ? S.f.myemail : (S.user.email || ""))}"><button class="cta sm" data-act="setmail">${esc(t("save"))}</button></div><small class="hint">${esc(t("emailHint"))}</small>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}${S.note ? `<p class="okTxt">${esc(S.note)}</p>` : ""}
     <div class="lbl">${esc(t("notifT"))}</div>${B.pushSupported() ? (S.pOn ? `<p class="okTxt">✔ ${esc(t("notifOn"))}</p><div class="rowin"><button class="cta sm" data-act="pushtest">${esc(t("notifTest"))}</button><button class="cta sm" data-act="pushoff">${esc(t("notifOff"))}</button></div>` : `<button class="cta sm" data-act="pushon">${esc(t("notifEnable"))}</button>`) : `<small class="hint">${esc(t("notifNo"))}</small>`}
     ${S.user.role === "admin" ? pwHTML() : ""}
@@ -386,9 +388,10 @@ function pwHTML() {
 const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="off" autocapitalize="off">`;
 
 // ---------- ล็อกอิน / สมัคร ----------
+const langLbl = l => l.id === "th" ? l.name : `<span class="lw lw-${l.id}" role="img" aria-label="${l.name}"></span>`;
 function authHTML() {
   const sv = S.authView, demo = B.mode === "demo";
-  const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${l.name}</button>`).join("")}</div></div>`;
+  const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${langLbl(l)}</button>`).join("")}</div></div>`;
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
   return `${head}<div class="auth"><h1><span class="tt">${esc(t("app"))}</span><svg class="uw" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5q12.5 -8 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0" fill="none" stroke="#5B9BE8" stroke-width="2.4" stroke-linecap="round"/></svg></h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
