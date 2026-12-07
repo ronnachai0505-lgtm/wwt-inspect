@@ -94,6 +94,10 @@ const Api = {
   async pushTest() { return (await call("push_test", {})).sent; },
   async learnAdmin() { return await call("learn_admin", {}); },
   // ข้อมูลระบบบำบัด (ชีทบันทึกประจำวัน): อ่าน = ทุกคนที่ล็อกอิน, บันทึก = ผู้ดูแล; ไม่เข้าคิวออฟไลน์ (กันค่าเก่าทับค่าใหม่)
+  async ehsPreview() { return await call("ehs_preview", {}); },
+  async ehsStatus() { return await call("ehs_status", {}); },
+  async ehsRequest(forms) { return await call("ehs_request", { forms }); },
+  async ehsPairOk(code) { return await call("ehs_pair_ok", { code }); },
   async wwtDay(date) { return await call("wwt_day", date ? { date } : {}); },
   async wwtSave(date, v) { return await call("wwt_save", { date, v }); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },

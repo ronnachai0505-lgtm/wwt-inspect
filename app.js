@@ -298,7 +298,33 @@ function sysInHTML() {
   <section class="card">${txt("AB", t("sNoteLog"))}${txt("cW", t("sNoteChem"))}
   ${Y.ok ? `<div class="okbox">${ic("circle-check")}<span>${esc(Y.ok)}</span></div>` : ""}
   ${Y.warn && Y.warn.length ? `<div class="warnbox"><b>${esc(t("sWarnT"))}</b><ul>${Y.warn.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-  <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>`;
+  <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>
+  <section class="card"><h3>${esc(t("ehsT"))}</h3><p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
+}
+// ---------- รายงานระบบโรงงาน (EHS): โหมดทดลองกรอก ----------
+const ehsBusy = st => !!(st && st.job && (st.job.status === "pending" || st.job.status === "running"));
+async function ehsLoad(full) {
+  const E = S.ehs; if (!E) return;
+  clearTimeout(E.timer);
+  try {
+    if (full) { E.pv = null; E.err = ""; render(); E.pv = await B.ehsPreview(); }
+    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90]);
+    E.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
+  } catch (x) { if (x.code === "auth") return forceLogout(); E.err = ehsErr(x.code); if (S.sheet === "ehs") render(); }
+  if (S.sheet === "ehs" && S.ehs === E) E.timer = setTimeout(() => ehsLoad(false), 5000);
+}
+const ehsErr = c => ({ ehschanged: t("ehsChanged"), ehsblocked: t("ehsBlocked"), ehsbusy: t("ehsBusyT") }[c] || errMsg(c));
+function ehsHTML() {
+  const E = S.ehs || {}, pv = E.pv, st = E.st, job = st && st.job;
+  const pair = st && st.pair ? `<div class="warnbox"><b>${esc(t("ehsPairQ"))}</b><p class="mono ehscode">${esc(st.pair)}</p><small>${esc(t("ehsPairHint"))}</small><button class="cta sm" data-act="ehspair" data-v="${esc(st.pair)}">${esc(t("approve"))}</button></div>` : "";
+  const pc = st ? `<p class="${st.seen != null && st.seen <= 90 ? "okTxt" : "hint"}">${esc(t(!st.paired ? "ehsNoPc" : st.seen != null && st.seen <= 90 ? "ehsPcOn" : "ehsPcOff"))}</p>` : "";
+  const forms = pv ? ["form1", "form2", "form3"].filter(k => pv.forms[k]).map(k => `<details class="ehsf" ${pv.blocked[k] ? "open" : ""}><summary><b>${esc(t("ehs_" + k))}</b>${pv.blocked[k] ? ic("triangle-alert", "s") : ic("circle-check", "s")}</summary>${pv.blocked[k] ? `<p class="errTxt">${esc(pv.blocked[k])}</p>` : ""}<dl>${Object.entries(pv.forms[k]).map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${v === null ? "—" : esc(String(v))}</dd></div>`).join("")}</dl></details>`).join("") : "";
+  const res = job ? `<div class="okbox ehsres"><div><b>${esc(t("ehsS_" + job.status))}</b> · ${esc(job.date)}${(job.results || []).map(r => `<p>${r.n ? esc(t("ehs_form" + r.n)) + ": " : ""}${r.ok ? esc(t("ehsMatch")) : esc(r.msg)}${r.dup ? " · " + esc(t("ehsDup")) : ""}${r.unchanged === false ? " · " + esc(t("ehsCheckWeb")) : ""}</p>`).join("")}</div></div>` : "";
+  const can = pv && st && st.paired && !ehsBusy(st) && !E.sending && ["form1", "form2", "form3"].some(k => pv.forms[k] && !pv.blocked[k]);
+  return `<h3>${esc(t("ehsT"))}</h3><p class="warnTxt">${ic("triangle-alert", "s")}${esc(t("ehsTrialOnly"))}</p>${pair}${pc}
+  ${pv ? `<p class="hint">${esc(t("ehsData"))} ${esc(pv.date)}</p>${pv.warnings.map(w => `<p class="hint">${esc(w)}</p>`).join("")}${forms}` : (E.err ? "" : `<p class="hint">…</p>`)}
+  ${res}${E.err ? `<p class="errTxt">${esc(E.err)}</p>` : ""}
+  <div class="row"><button class="ghost" data-act="sheetclose">${esc(t("close"))}</button><button class="cta" data-act="ehsrun" ${can ? "" : "disabled"}>${esc(t("ehsRun"))}</button></div>`;
 }
 function sysView() { const T = S.tab; return T === "systr" ? sysTrHTML() : T === "syschem" ? sysChemHTML() : T === "sysin" ? sysInHTML() : sysNowHTML(); }
 
@@ -344,6 +370,7 @@ function sheetHTML() {
     <div class="actgrid">${u.status !== "active" ? `<button class="ok" data-act="uset" data-s="active">${esc(t("approve"))}</button>` : `<button class="warn" data-act="uset" data-s="disabled">${esc(t("disable"))}</button>`}
     ${u.role === "admin" ? `<button data-act="uset" data-r="staff">${esc(t("makeStaff"))}</button>` : `<button data-act="uset" data-r="admin">${esc(t("makeAdmin"))}</button>`}</div>
     <button class="cta bad" data-act="udel">${esc(t("delUser"))}</button><div class="lbl">${esc(t("emailLbl"))}</div><div class="rowin"><input type="email" data-bind="f.uemail" placeholder="name@gmail.com" value="${esc(S.f.uemail != null ? S.f.uemail : (u.email || ""))}"><button class="cta sm" data-act="uset" data-em="1">${esc(t("save"))}</button></div><div class="lbl">${esc(t("resetPwd"))}</div><div class="rowin"><input type="password" data-bind="f.newpwd" placeholder="${esc(t("newPwd"))}" value="${esc(S.f.newpwd || "")}"><button class="cta sm" data-act="uset" data-pw="1">${esc(t("save"))}</button></div>${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}`); }
+  if (sh === "ehs" && isAdmin()) return bg(ehsHTML());
   if (sh === "adduser") return bg(`<h3>${esc(t("addUser"))}</h3>${field("f.code", t("code"), "text", t("codePh"))}${field("f.name", t("fullName"), "text")}${field("f.pwd", t("pwd"), "password")}${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}<div class="row"><button class="ghost" data-act="sheetclose">${esc(t("cancel"))}</button><button class="cta" data-act="newuser">${esc(t("save"))}</button></div>`);
   return "";
 }
@@ -657,6 +684,9 @@ document.addEventListener("click", async e => {
     // ข้อมูลระบบ
     case "sysday": { const Y = S.sys, base = (Y.data && Y.data.date) || Y.date; if (!base || el.disabled) return; const nd = shiftDate(base, +v); if (nd > bkkToday() || nd < "2026-01-01") return; Y.date = nd; loadSys("sys", true); return; }
     case "sysreload": loadSys(S.tab, true); return;
+    case "ehsopen": if (!isAdmin()) return; clearTimeout(S.ehs && S.ehs.timer); S.ehs = {}; S.sheet = "ehs"; ehsLoad(true); return;
+    case "ehspair": { const E = S.ehs; try { await B.ehsPairOk(v); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
+    case "ehsrun": { const E = S.ehs; if (!E || !E.pv || E.sending) return; E.sending = true; E.err = ""; try { await B.ehsRequest(E.pv.forms); } catch (x) { E.err = ehsErr(x.code); if (x.code === "ehschanged") { E.sending = false; await ehsLoad(true); E.err = ehsErr(x.code); render(); return; } } E.sending = false; E.sig = ""; render(); ehsLoad(false); return; }
     case "syssave": {
       const Y = S.sys; if (Y.busy || !isAdmin()) return;
       if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
