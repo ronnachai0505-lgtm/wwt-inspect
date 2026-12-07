@@ -98,7 +98,7 @@ const Api = {
   async ehsStatus() { return await call("ehs_status", {}); },
   async ehsRequest(forms, mode) { return await call("ehs_request", { forms, mode }); },
   async ehsPairOk(code) { return await call("ehs_pair_ok", { code }); },
-  async wwtDay(date) { return await call("wwt_day", date ? { date } : {}); },
+  async wwtDay(date, n) { const q = {}; if (date) q.date = date; if (n) q.n = n; return await call("wwt_day", q); },
   async wwtSave(date, v) { return await call("wwt_save", { date, v }); },
   async areaSave(a) { return (await call("area_save", { area: a })).area; },
   async reset() {}

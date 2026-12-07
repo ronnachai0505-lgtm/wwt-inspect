@@ -67,7 +67,7 @@ async function load(force) {
 }
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
-function forceLogout() { S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+function forceLogout() { S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
 // รายงานที่จำไว้: การ์ดภารกิจ/สรุปขึ้นทันที ระหว่างดึงของจริง (repStale = ยังไม่ยืนยันกับเซิร์ฟเวอร์)
 function repsFromCache() { let c = null; try { c = JSON.parse(ls.get("repsCache") || "null"); } catch (e) {} S.reports = Array.isArray(c) ? c : null; S.repStale = true; }
 // เข้าแอปทันทีด้วยพื้นที่ที่จำไว้ในเครื่อง แล้วโหลดของจริง (พื้นที่ + รายงาน) พร้อมกันเบื้องหลัง
@@ -197,35 +197,69 @@ function sysWarn(r) {
 // จำค่าล่าสุดแยกตามผู้ใช้ (อยู่ข้ามการออกจากระบบ) จะได้เห็นทันทีระหว่างรอเซิร์ฟเวอร์
 const sysCk = () => "wwtSys:" + (S.user ? S.user.code : "");
 const sysKeep = r => { try { localStorage.setItem(sysCk(), JSON.stringify(Object.assign({ at: Date.now() }, r))); } catch (e) {} };
-function sysFromCache() { const Y = S.sys; if (Y.data) return; try { const c = JSON.parse(localStorage.getItem(sysCk()) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 3 * 864e5) { Y.data = c; Y.date = null; Y.at = 0; Y.stale = true; } } catch (e) {} }
+// เก็บคำตอบเซิร์ฟเวอร์ไว้ในหน่วยความจำ (ชุดละไม่เกิน 120 วัน) เปลี่ยนวันที่อยู่ในชุดได้ทันทีไม่ต้องรอ
+const SYS_MIN = "2026-01-01", SYS_N = 120;
+function sysPut(r, at) { const P = (S.sys.pool || []).filter(e => e.r.date !== r.date); P.push({ r, at: at == null ? Date.now() : at }); S.sys.pool = P.sort((a, b) => b.at - a.at).slice(0, 3); }
+const sysLast = () => (S.sys.pool && S.sys.pool[0] ? S.sys.pool[0].r.last : null);
+// มุมมองของวันที่ d (30 วันย้อนหลัง) จากชุดที่มีอยู่; full = ครบ 30 วันสำหรับกราฟ
+function sysSlice(d) {
+  let best = null;
+  for (const e of S.sys.pool || []) {
+    const i = e.r.days.findIndex(x => x.d === d); if (i < 0) continue;
+    const full = i >= 29 || e.r.days[0].d <= SYS_MIN;
+    if (!best || (full && !best.full)) best = { at: e.at, full, view: Object.assign({}, e.r, S.sys.pool[0].r.last ? { last: sysLast(), today: S.sys.pool[0].r.today } : {}, { date: d, days: e.r.days.slice(Math.max(0, i - 29), i + 1) }) };
+  }
+  return best;
+}
+function sysFromCache() { const Y = S.sys; if (Y.data) return; try { const c = JSON.parse(localStorage.getItem(sysCk()) || "null"); if (c && c.days && Date.now() - (c.at || 0) < 3 * 864e5) { sysPut(c, 0); const s = sysSlice(c.date); if (s) { Y.data = s.view; Y.date = null; Y.stale = true; } } } catch (e) {} }
 let sysFlight = null;   // คำขอ "วันล่าสุด" ที่กำลังรออยู่ ใช้ร่วมกัน ไม่ยิงซ้ำ
-const sysLatest = () => sysFlight || (sysFlight = B.wwtDay("").finally(() => { sysFlight = null; }));
-async function sysPrefetch() { if (!S.user || SYS_TABS.includes(S.tab)) return; const u = S.user.code; try { const r = await sysLatest(); if (!S.user || S.user.code !== u) return; if (!S.sys.data || S.sys.stale) { S.sys.data = r; S.sys.date = r.date; S.sys.at = Date.now(); S.sys.stale = false; } sysKeep(r); } catch (e) {} }
+const sysLatest = () => sysFlight || (sysFlight = B.wwtDay("", SYS_N).finally(() => { sysFlight = null; }));
+async function sysPrefetch() { if (!S.user || SYS_TABS.includes(S.tab)) return; const u = S.user.code; try { const r = await sysLatest(); if (!S.user || S.user.code !== u) return; sysPut(r); if (S.sys.date == null && (!S.sys.data || S.sys.stale)) { S.sys.data = sysSlice(r.date).view; S.sys.stale = false; } sysKeep(r); } catch (e) {} }
+// วาดใหม่ แต่ถ้าผู้ใช้กำลังเปิดตัวเลือกวันที่อยู่ ให้รอจนปิดก่อน (กันตัวเลือกบน iPhone หลุด)
+function sysRender() { if (S.W || !SYS_TABS.includes(S.tab)) return; const a = document.activeElement; if (a && a.id === "sdp") { a.addEventListener("blur", sysRender, { once: true }); return; } render(); }
+let sysSeq = 0;   // คำตอบที่มาช้ากว่าการเลือกครั้งใหม่จะไม่ทับหน้าจอ
 async function loadSys(tab, force) {
   const Y = S.sys; if (!S.user) return;
-  const entry = tab === "sysin";
+  const entry = tab === "sysin"; let seq = 0, want = null, hit = null;
   if (entry) {
     const d = Y.inDate || (Y.inDate = bkkToday());
     if (!force && Y.inData && Y.inData.date === d && Date.now() - Y.inAt < 20000) return;
-  } else if (!force && Y.data && (Y.date == null || Y.data.date === Y.date) && Date.now() - Y.at < 30000) return;
-  if (!entry && !force) sysFromCache();   // โชว์ค่าล่าสุดทันที แล้วโหลดใหม่ตามหลัง
-  Y.busy = !Y.data; Y.slow = false; Y.err = ""; if (entry) Y.ok = ""; if (!S.W) render();
-  const slow = setTimeout(() => { if (S.user && !S.W && SYS_TABS.includes(S.tab) && (Y.busy || Y.stale)) { Y.slow = true; render(); } }, 12000);
+    Y.busy = !Y.data; Y.ok = "";
+  } else {
+    sysFromCache();   // โชว์ค่าที่จำไว้ทันที แล้วโหลดใหม่ตามหลัง
+    seq = ++sysSeq; want = Y.date; hit = sysSlice(want || sysLast());
+    if (hit) Y.data = hit.view;
+    if (!force && hit && hit.full && Date.now() - hit.at < 30000) { Y.busy = Y.stale = Y.slow = false; Y.err = ""; sysRender(); return; }
+    Y.busy = !hit; Y.stale = !!hit;
+  }
+  Y.slow = false; Y.err = ""; sysRender();
+  const slow = setTimeout(() => { if (S.user && (entry || seq === sysSeq) && (Y.busy || Y.stale)) { Y.slow = true; sysRender(); } }, 12000);
   try {
     if (entry) { const r = await B.wwtDay(Y.inDate); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = []; }
-    else { const r = await (Y.date || force ? B.wwtDay(Y.date) : sysLatest()); Y.data = r; Y.date = r.date; Y.at = Date.now(); Y.stale = false; if (r.date === r.last) sysKeep(r); }
-  } catch (e) { if (e.code === "auth") return forceLogout(); Y.err = sysErr(e); }
-  clearTimeout(slow); Y.busy = false; Y.slow = false; if (!S.W && SYS_TABS.includes(S.tab)) render();
+    else {
+      const last = sysLast(), user = S.user.code;
+      // วันย้อนหลัง: ขอชุดที่มีวันนั้นอยู่กลางๆ จะได้กดต่อได้ทั้งสองทิศ
+      const anchor = !want ? "" : !last || want >= last ? want : [shiftDate(want, 60), last].sort()[0];
+      const r = await (anchor ? B.wwtDay(anchor, SYS_N) : sysLatest());
+      if (!S.user || S.user.code !== user) return clearTimeout(slow);
+      sysPut(r); if (r.date === r.last) sysKeep(r);
+      if (seq !== sysSeq) return clearTimeout(slow);
+      const s = sysSlice(want || r.date); if (s) Y.data = s.view;
+    }
+  } catch (e) { if (e.code === "auth") return forceLogout(); if (!entry && seq !== sysSeq) return clearTimeout(slow); Y.err = sysErr(e); }
+  clearTimeout(slow); Y.busy = false; Y.stale = false; Y.slow = false; sysRender();
 }
+function sysGo(d) { const Y = S.sys; if (!d || d < SYS_MIN || d > bkkToday()) return; Y.date = d === sysLast() ? null : d; loadSys("sys"); }
 const sysErrBox = () => S.sys.err ? `<div class="errbox">${esc(S.sys.err)}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : "";
 const sysBusy = () => S.sys.slow ? `<div class="errbox">${esc(t("sSlow"))}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : S.sys.busy ? `<div class="hint">${esc(t("sLoading"))}</div>` : S.sys.stale && !S.sys.err ? `<div class="hint">${esc(t("sUpdating"))}</div>` : "";
-function sysDateBar(d, data) {
-  const today = data.today, prev = d.d > "2026-01-01", next = d.d < today;
-  return `<div class="sdate"><button class="iconbtn" data-act="sysday" data-v="-1" aria-label="${esc(t("sPrevDay"))}" ${prev ? "" : "disabled"}>${ic("chevron-left")}</button><div><b>${esc(fmtYmd(d.d))}</b><small>${esc(t("sLastDate"))}: ${esc(fmtYmd(data.last))}</small></div><button class="iconbtn" data-act="sysday" data-v="1" aria-label="${esc(t("sNextDay"))}" ${next ? "" : "disabled"}>${ic("chevron-right")}</button></div>`;
+function sysDateBar(ymd, data) {
+  const prev = ymd > SYS_MIN, next = ymd < data.today;
+  return `<div class="sdate"><button class="iconbtn" data-act="sysday" data-v="-1" aria-label="${esc(t("sPrevDay"))}" ${prev ? "" : "disabled"}>${ic("chevron-left")}</button><label class="sdpick"><b>${esc(fmtYmd(ymd))}${ic("calendar")}</b><small>${esc(t("sLastDate"))}: ${esc(fmtYmd(data.last))}</small><input id="sdp" type="date" data-act="syspick" min="${SYS_MIN}" max="${esc(bkkToday())}" value="${esc(ymd)}" aria-label="${esc(t("sInDate"))}"></label><button class="iconbtn" data-act="sysday" data-v="1" aria-label="${esc(t("sNextDay"))}" ${next ? "" : "disabled"}>${ic("chevron-right")}</button></div>`;
 }
 const dayEmpty = d => d.w == null && d.t.every(r => r.every(nz)) && d.cu.every(nz);
 function sysNowHTML() {
   const Y = S.sys, D = Y.data; if (!D) return `${sysErrBox()}${sysBusy()}`;
+  if (Y.date && D.date !== Y.date) return `${sysDateBar(Y.date, D)}${sysErrBox()}${sysBusy()}`;   // วันที่เลือกยังโหลดไม่เสร็จ: ไม่โชว์ตัวเลขของวันอื่น
   const d = D.days[D.days.length - 1], L = D.limits, out = d.t[4];
   const kc = (v, bad) => nz(v) ? "" : bad ? "bad" : "ok";
   const kp = (ico, label, val, sub, cls) => `<div class="kpi ${cls || ""}"><div class="kh">${ic(ico)}<span>${esc(label)}</span></div><div class="kv2">${val}</div><div class="ks">${sub || ""}</div></div>`;
@@ -235,7 +269,7 @@ function sysNowHTML() {
   const noNow = gap ? `<div class="dueBan"><span class="dueic" aria-hidden="true">${ic("clock")}</span><div><b>${esc(t("sNoData"))}</b><small>${esc(t("sNoDataD").replace("{d}", fmtYmd(D.today)))}</small></div>${isAdmin() ? `<button class="cta sm" data-act="tab" data-v="sysin">${esc(t("sGoIn"))}</button>` : ""}</div>` : "";
   const tank = i => { const r = d.t[i], bad = i === 4, c = [bad && phBad, bad && codBad, bad && tdsBad]; return `<div class="sr"><div class="sh"><span class="sn">${i + 1}</span><b>${esc(t("sTk" + i))}</b></div><div class="s3">${["pH", "COD", "TDS"].map((n, j) => `<div class="${c[j] ? "bad" : ""}"><small>${n}</small><b>${numf(r[j], j ? 0 : 1)}</b></div>`).join("")}</div></div>`; };
   const oth = (label, val) => `<div class="urow2"><div><b>${esc(label)}</b></div><span class="mono">${val}</span></div>`;
-  return `${sysDateBar(d, D)}${sysErrBox()}${sysBusy()}${noNow}
+  return `${sysDateBar(d.d, D)}${sysErrBox()}${sysBusy()}${noNow}
   <div class="kpis">${kp("droplets", t("sWin"), numf(d.w, 1), esc(t("sUnitDay")), "")}
   ${kp("flask-conical", t("sCodOut"), numf(out[1]), lim(numf(L.cod), codBad, !nz(L.cod) && !nz(out[1])), kc(out[1], codBad))}
   ${kp("gauge", t("sPhOut"), numf(out[0], 1), lim(`${numf(L.pHmin, 1)}–${numf(L.pHmax, 1)}`, phBad, !nz(L.pHmin) && !nz(out[0])), kc(out[0], phBad))}
@@ -664,7 +698,7 @@ document.addEventListener("click", async e => {
     case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; afterLogin(); }); return; }
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
-    case "logout": S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
+    case "logout": S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
@@ -698,7 +732,8 @@ document.addEventListener("click", async e => {
     case "send": sendAll(); return;
     case "finish": closeCam(); S.W = null; S.tab = "check"; break;
     // ข้อมูลระบบ
-    case "sysday": { const Y = S.sys, base = (Y.data && Y.data.date) || Y.date; if (!base || el.disabled) return; const nd = shiftDate(base, +v); if (nd > bkkToday() || nd < "2026-01-01") return; Y.date = nd; loadSys("sys", true); return; }
+    case "sysday": { const Y = S.sys, base = Y.date || (Y.data && Y.data.date); if (!base || el.disabled) return; sysGo(shiftDate(base, +v)); return; }
+    case "syspick": if (matchMedia("(pointer: fine)").matches) { try { el.showPicker(); } catch (x) {} } return;   // คอมพิวเตอร์: คลิกตรงไหนก็เปิดปฏิทิน
     case "sysreload": loadSys(S.tab, true); return;
     case "ehsopen": if (!isAdmin()) return; clearTimeout(S.ehs && S.ehs.timer); S.ehs = {}; S.sheet = "ehs"; ehsLoad(true); return;
     case "ehspair": { const E = S.ehs; try { await B.ehsPairOk(v); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
@@ -709,7 +744,7 @@ document.addEventListener("click", async e => {
       if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
       const p = sysPayload(Y.v || {}); if (p.bad.length) { Y.err = t("sBadVal").replace("{f}", p.bad.join(", ")); Y.ok = ""; break; }
       Y.busy = true; Y.err = ""; Y.ok = ""; render();
-      try { const r = await B.wwtSave(Y.inDate, p.v); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = sysWarn(r); Y.ok = t("sSaved") + " " + fmtYmd(r.date); Y.data = null; Y.date = null; }
+      try { const r = await B.wwtSave(Y.inDate, p.v); Y.inData = r; Y.inAt = Date.now(); Y.v = formFromDay(r.days[r.days.length - 1], r); Y.warn = sysWarn(r); Y.ok = t("sSaved") + " " + fmtYmd(r.date); Y.data = null; Y.date = null; Y.pool = []; }
       catch (x) { if (x.code === "auth") return forceLogout(); Y.err = sysErr(x); }
       Y.busy = false; break;
     }
@@ -740,9 +775,11 @@ async function saveArea() {
   try { await B.areaSave(e); S.ed = null; S.err = ""; await loadAreas(); } catch (x) { S.err = errMsg(x.code); }
   render();
 }
+let sdpT = null;
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
+  if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, 300); }
   if (a === "sysdate") { if (el.value && el.value >= "2026-01-01" && el.value <= bkkToday()) { S.sys.inDate = el.value; loadSys("sysin", true); } }
   if (a === "fbad") { S.F.bad = el.checked; S.F.page = 1; render(); }
   if (a === "edphoto") { const it = S.ed.items[+el.dataset.i]; it.p = el.checked ? "P" + (+el.dataset.i + 1) : null; render(); }

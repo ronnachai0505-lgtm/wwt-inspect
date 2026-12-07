@@ -295,7 +295,7 @@ button:disabled{opacity:.45}
 .tabbar button span{white-space:nowrap}.tabbar button{padding:8px 12px;min-width:72px}
 /* ===== v39: เมนูหลัก "ข้อมูลระบบ" (ภาพรวม / กรอก / แนวโน้ม / สารเคมี) ===== */
 .segc.s4{overflow-x:auto;scrollbar-width:none}.segc.s4::-webkit-scrollbar{display:none}.segc.s4 button{flex:1 0 auto;padding:8px 12px}
-.sdate{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}.sdate>div{text-align:center}.sdate b{font-size:1.1rem}.sdate small{display:block;color:var(--mute);font-size:.78rem}.sdate .iconbtn:disabled{opacity:.35}
+.sdate{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}.sdpick{position:relative;flex:1;min-width:0;text-align:center;min-height:44px;cursor:pointer;display:block}.sdpick b{display:inline-flex;align-items:center;gap:6px}.sdpick b svg{width:17px;height:17px;flex:none;color:var(--brandS)}.sdpick input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:0;border:0;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none;cursor:pointer}.sdate b{font-size:1.1rem}.sdate small{display:block;color:var(--mute);font-size:.78rem}.sdate .iconbtn:disabled{opacity:.35}
 .kpi.warn .kv2{color:var(--warn)}
 .sflow .sr{padding:10px 0;border-bottom:.5px solid var(--line)}.sflow .sr:last-child{border:0;padding-bottom:0}
 .sh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.sn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--brandS);color:#fff;font-size:.78rem;font-weight:700;flex:none}
