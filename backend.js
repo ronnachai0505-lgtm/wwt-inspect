@@ -54,11 +54,11 @@ const Api = {
   async areas() { return (await call("areas", {})).areas; },
   async submit(p) {
     try { return await call("submit", p); }
-    catch (e) { if (e.code === "net" || e.code === "auth") { await put("q", { clientId: p.clientId, code: curCode, payload: p }); return { ok: true, queued: true, authIssue: e.code === "auth" }; } throw e; }
+    catch (e) { if (e.code === "net" || e.code === "auth" || e.code === "server") { await put("q", { clientId: p.clientId, code: curCode, payload: p }); return { ok: true, queued: true, authIssue: e.code === "auth" }; } throw e; }
   },
   async flush() {
     if (flushing || !navigator.onLine || !C.API_URL || !tok()) return; flushing = true;
-    try { for (const o of await all("q")) { if (o.code !== curCode) continue; try { await call("submit", o.payload); await del("q", o.clientId); } catch (e) { if (e.code === "net" || e.code === "auth") break; await del("q", o.clientId); } } } finally { flushing = false; }
+    try { for (const o of await all("q")) { if (o.code !== curCode) continue; try { await call("submit", o.payload); await del("q", o.clientId); } catch (e) { if (e.code === "net" || e.code === "auth") break; if (e.code !== "server") await del("q", o.clientId); } } } finally { flushing = false; }
   },
   pending: () => count("q").catch(() => 0),
   async summary() { return (await call("summary", { days: 60 })).reports; },
