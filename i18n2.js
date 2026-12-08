@@ -82,7 +82,7 @@ const addSys = {
     sNoteLog: "หมายเหตุ (น้ำเสีย)", sNoteChem: "หมายเหตุ (สารเคมี/ตะกอน เช่น รถเข้ารับตะกอน)",
     sSave: "บันทึกลงชีท", sSaved: "บันทึกแล้ว", sBadVal: "ค่าไม่ถูกต้อง: {f}", sWarnT: "ควรตรวจสอบ", sBlank: "{f} ยังว่าง", sBadOut: "{f} เกินเกณฑ์", sCalcIn: "น้ำเข้าที่ชีทคำนวณ", sCalcRed: "ลด COD ที่ชีทคำนวณ",
     sTrT: "แนวโน้ม 30 วัน", sTrIn: "น้ำเข้ารายวัน (ม³)", sTrCod: "COD (mg/L)", sTrPh: "pH น้ำทิ้ง", sTrTds: "TDS น้ำทิ้ง (mg/L)", sLgIn: "บ่อรวม", sLgOut: "น้ำทิ้ง", sLgLim: "เกณฑ์",
-    sChT: "สารเคมีคงเหลือ", sStock: "คงเหลือ", sAvg: "ใช้เฉลี่ย/วัน", sLeft: "ใช้ได้อีกประมาณ {d} วัน", sNoUse: "ยังคำนวณไม่ได้", sUnitGal: "แกลลอน", sUnitBag: "ถุง", sRec7: "ใช้ล่าสุด 7 วัน", sChNote: "ประมาณจากการลดลงของสต็อกใน 14 วันล่าสุด (รวมวันที่ไม่ได้กรอก)", sStockAsOf: "สต็อก ณ {d}" },
+    sChT: "สารเคมีคงเหลือ", sStock: "คงเหลือ", sAvg: "ใช้เฉลี่ย/วัน", sLeft: "ใช้ได้อีกประมาณ {d} วัน", sNoUse: "ยังคำนวณไม่ได้", sUnitGal: "แกลลอน", sUnitBag: "ถุง", sUnitCup: "ถ้วย", sKgNote: "ตัวเลขในวงเล็บคือน้ำหนักเป็นกิโลกรัม", sRec7: "ใช้ล่าสุด 7 วัน", sChNote: "ประมาณจากการลดลงของสต็อกใน 14 วันล่าสุด (รวมวันที่ไม่ได้กรอก)", sStockAsOf: "สต็อก ณ {d}" },
   my: { modSys: "စနစ်အချက်အလက်", modSysD: "ရေအရည်အသွေး ဓာတုပစ္စည်း နေ့စဉ်မှတ်တမ်း",
     sTabNow: "အကျဉ်းချုပ်", sTabIn: "ဖြည့်ရန်", sTabTr: "လမ်းကြောင်း", sTabCh: "ဓာတုပစ္စည်း",
     sWin: "ဝင်ရေ (မ³)", sCodOut: "ထွက်ရေ COD", sPhOut: "ထွက်ရေ pH", sTdsOut: "ထွက်ရေ TDS", sUnitDay: "မ³/ရက်",
@@ -98,7 +98,7 @@ const addSys = {
     sNoteLog: "မှတ်ချက် (ရေဆိုး)", sNoteChem: "မှတ်ချက် (ဓာတုပစ္စည်း/နှစ်ရည်)",
     sSave: "ဇယားသို့ သိမ်းရန်", sSaved: "သိမ်းပြီး", sBadVal: "တန်ဖိုးမမှန်ပါ: {f}", sWarnT: "စစ်ဆေးသင့်သည်", sBlank: "{f} ဗလာဖြစ်နေသည်", sBadOut: "{f} စံနှုန်းကျော်", sCalcIn: "ဇယားတွက်ထားသော ဝင်ရေ", sCalcRed: "ဇယားတွက်ထားသော COD လျော့နှုန်း",
     sTrT: "၃၀ ရက် လမ်းကြောင်း", sTrIn: "နေ့စဉ် ဝင်ရေ (မ³)", sTrCod: "COD (mg/L)", sTrPh: "ထွက်ရေ pH", sTrTds: "ထွက်ရေ TDS (mg/L)", sLgIn: "စုဆောင်းကန်", sLgOut: "ထွက်ရေ", sLgLim: "စံနှုန်း",
-    sChT: "ကျန်ရှိသော ဓာတုပစ္စည်း", sStock: "ကျန်", sAvg: "ပျမ်းမျှသုံးစွဲ/ရက်", sLeft: "ခန့်မှန်း {d} ရက်သုံးနိုင်", sNoUse: "မတွက်နိုင်သေးပါ", sUnitGal: "ဂါလန်", sUnitBag: "အိတ်", sRec7: "လွန်ခဲ့သော ၇ ရက် သုံးစွဲမှု", sChNote: "နောက်ဆုံး ၁၄ ရက် စတော့လျော့မှုမှ ခန့်မှန်းသည်", sStockAsOf: "{d} စတော့" },
+    sChT: "ကျန်ရှိသော ဓာတုပစ္စည်း", sStock: "ကျန်", sAvg: "ပျမ်းမျှသုံးစွဲ/ရက်", sLeft: "ခန့်မှန်း {d} ရက်သုံးနိုင်", sNoUse: "မတွက်နိုင်သေးပါ", sUnitGal: "ဂါလန်", sUnitBag: "အိတ်", sUnitCup: "ခွက်", sKgNote: "ကွင်းထဲက ဂဏန်းသည် ကီလိုဂရမ် အလေးချိန် ဖြစ်သည်", sRec7: "လွန်ခဲ့သော ၇ ရက် သုံးစွဲမှု", sChNote: "နောက်ဆုံး ၁၄ ရက် စတော့လျော့မှုမှ ခန့်မှန်းသည်", sStockAsOf: "{d} စတော့" },
   zh: { modSys: "系统数据", modSysD: "水质、药剂、每日录入",
     sTabNow: "概览", sTabIn: "录入", sTabTr: "趋势", sTabCh: "药剂",
     sWin: "进水量 (m³)", sCodOut: "排水COD", sPhOut: "排水pH", sTdsOut: "排水TDS", sUnitDay: "m³/天",
@@ -114,7 +114,7 @@ const addSys = {
     sNoteLog: "备注（污水）", sNoteChem: "备注（药剂/污泥，如污泥车来收）",
     sSave: "保存到表格", sSaved: "已保存", sBadVal: "数值无效: {f}", sWarnT: "请检查", sBlank: "{f} 为空", sBadOut: "{f} 超标", sCalcIn: "表格计算的进水量", sCalcRed: "表格计算的COD去除率",
     sTrT: "30天趋势", sTrIn: "每日进水量 (m³)", sTrCod: "COD (mg/L)", sTrPh: "排水pH", sTrTds: "排水TDS (mg/L)", sLgIn: "收集池", sLgOut: "排水", sLgLim: "标准",
-    sChT: "药剂库存", sStock: "库存", sAvg: "日均用量", sLeft: "约可用 {d} 天", sNoUse: "暂无法计算", sUnitGal: "加仑", sUnitBag: "袋", sRec7: "近7天用量", sChNote: "根据最近14天库存下降估算（含未录入的日期）", sStockAsOf: "库存截至 {d}" }
+    sChT: "药剂库存", sStock: "库存", sAvg: "日均用量", sLeft: "约可用 {d} 天", sNoUse: "暂无法计算", sUnitGal: "加仑", sUnitBag: "袋", sUnitCup: "杯", sKgNote: "括号内为重量（公斤）", sRec7: "近7天用量", sChNote: "根据最近14天库存下降估算（含未录入的日期）", sStockAsOf: "库存截至 {d}" }
 };
 for (const l of ["th", "my", "zh"]) Object.assign(T[l], addSys[l]);
 // รูปแบบตัวเลือกของหัวข้อที่ผู้ดูแลเพิ่มเอง: ปกติ / มีปัญหา

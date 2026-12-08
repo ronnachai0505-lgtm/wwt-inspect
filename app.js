@@ -319,10 +319,11 @@ function sysChemHTML() {
   const Y = S.sys, D = Y.data; if (!D) return `${sysErrBox()}${sysBusy()}`;
   const st = chemStats(D.days), last7 = D.days.slice(-7).reverse();
   const cards = st.map(s => { const cls = nz(s.left) ? "" : s.left < 7 ? "bad" : s.left < 14 ? "warn" : "ok"; return `<div class="cc ${cls}"><small>${esc(t(s.k).replace(/\s*\(.*\)/, ""))}</small><b>${numf(s.stock, 1)}<em> ${esc(t(s.u))}</em></b><span>${esc(nz(s.left) ? t("sNoUse") : t("sLeft").replace("{d}", numf(s.left, 0)))}</span><small>${esc(t("sAvg"))} ${numf(s.avg, 2)}</small></div>`; }).join("");
-  const rows = last7.map(d => `<tr><td>${esc(fmtDM(d.d))}</td>${d.cu.map(x => `<td>${numf(x, 1).replace(/\.0$/, "")}</td>`).join("")}</tr>`).join("");
+  const kg = x => nz(x) ? "" : `<small>(${numf(x, 2).replace(/\.?0+$/, "")})</small>`;
+  const rows = last7.map(d => `<tr><td>${esc(fmtDM(d.d))}</td>${d.cu.map((x, i) => `<td>${numf(x, 1).replace(/\.0$/, "")}${kg((d.ck || [])[i])}</td>`).join("")}</tr>`).join("");
   return `<h2 class="vt">${esc(t("sChT"))}</h2>${sysErrBox()}${sysBusy()}
   <section class="card"><div class="cgrid">${cards}</div><p class="hint">${esc(t("sStockAsOf").replace("{d}", fmtYmd((st.find(s => s.asOf) || {}).asOf)))} · ${esc(t("sChNote"))}</p></section>
-  <section class="card"><h3>${esc(t("sRec7"))}</h3><div class="tscroll"><table class="stbl"><thead><tr><th></th>${["sPac", "sNaoh", "sPamM", "sPamP", "sSludge"].map(k => `<th>${esc(t(k).replace(/\s*\(.*\)/, ""))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  <section class="card"><h3>${esc(t("sRec7"))}</h3><div class="tscroll"><table class="stbl use7"><thead><tr><th></th>${[["sPac", "sUnitGal"], ["sNaoh", "sUnitGal"], ["sPamM", "sUnitCup"], ["sPamP", "sUnitCup"], ["sSludge", "sUnitBag"]].map(([k, u]) => `<th>${esc(t(k).replace(/\s*\(.*\)/, ""))}<small>${esc(t(u))}</small></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="hint">${esc(t("sKgNote"))}</p></section>`;
 }
 function sysInHTML() {
   const Y = S.sys, D = Y.inData, vv = Y.v || {};
