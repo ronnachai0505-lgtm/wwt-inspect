@@ -613,13 +613,17 @@ async function camTune(tr) {
 }
 async function camCaps() {
   const tr = S.stream && S.stream.getVideoTracks()[0]; S.torchOK = false; if (!tr) return;
-  try { const c = camCapsOf(S.stream); S.torchOK = !!c.torch; S.camInfo = "AF:" + ((c.focusMode || []).join("/") || "-") + " AE:" + ((c.exposureMode || []).join("/") || "-"); await camTune(tr); } catch (e) {}
+  try { const c = camCapsOf(S.stream); S.torchOK = !!c.torch; S.tapOK = canTap(c); S.camInfo = "AF:" + ((c.focusMode || []).join("/") || "-") + " AE:" + ((c.exposureMode || []).join("/") || "-"); await camTune(tr); } catch (e) {}
 }
 async function restartCam() { closeCam(); await openCam(); }
-// แตะภาพ = โฟกัส/วัดแสงใหม่ตรงจุดที่แตะ; เครื่องที่สั่งไม่ได้ (เช่น iPhone) จะเปิดกล้องใหม่ให้ปรับใหม่
+// แตะภาพ = โฟกัส/วัดแสงใหม่ตรงจุดที่แตะ. เครื่องที่สั่งไม่ได้ (iPhone) ปล่อยให้กล้องโฟกัสเอง ห้ามปิดเปิดกล้องใหม่ (ภาพเด้งหาย)
+// เปิดกล้องใหม่เฉพาะเมื่อสัญญาณกล้องตายจริง
+const canTap = c => ["focusMode", "exposureMode"].some(k => (c[k] || []).includes("single-shot"));
 async function refocus(el, ev) {
   const tr = S.stream && S.stream.getVideoTracks()[0], c = camCapsOf(S.stream), one = k => (c[k] || []).includes("single-shot");
-  if (!tr || tr.readyState !== "live" || (!one("focusMode") && !one("exposureMode")) || !el.videoWidth) return restartCam();
+  if (!tr || tr.readyState !== "live" || tr.muted) return restartCam();
+  if (el.paused) el.play().catch(() => {});
+  if (!canTap(c) || !el.videoWidth) return;
   const r = el.getBoundingClientRect(), k = Math.max(r.width / el.videoWidth, r.height / el.videoHeight), w = el.videoWidth * k, h = el.videoHeight * k, in01 = n => Math.min(1, Math.max(0, n));
   const adv = [{ pointsOfInterest: [{ x: in01((ev.clientX - r.left - (r.width - w) / 2) / w), y: in01((ev.clientY - r.top - (r.height - h) / 2) / h) }] }];
   if (one("focusMode")) adv.push({ focusMode: "single-shot" }); if (one("exposureMode")) adv.push({ exposureMode: "single-shot" }); if (S.torch) adv.push({ torch: true });
@@ -650,7 +654,7 @@ function wizardHTML() {
   let cam = "";
   if (st.p) cam = `<div class="cam ${has ? "has" : ""}">${has ? `<img src="${W.photos[st.p]}" alt="">` : (W.camErr ? `<div class="camerr">${ic("camera", "big")}<span>${esc(t("noCam"))}</span></div>` : `<video id="cam" class="${S.night ? "night" : ""}" data-act="focus" playsinline muted autoplay></video><div class="corners"></div><div class="camtools">${S.torchOK ? `<button class="ct ${S.torch ? "on" : ""}" data-act="torch" aria-label="${esc(t("torch"))}">${ic("zap")}</button>` : ""}<button class="ct ${S.night ? "on" : ""}" data-act="night" aria-label="${esc(t("night"))}">${ic("moon")}</button></div>`)}
     <div class="camact">${has ? `<button class="ghost light" data-act="retake">${ic("rotate-ccw")}${esc(t("retake"))}</button>` : (W.camErr ? (C.ALLOW_FILE_FALLBACK ? `<button class="shutter-t" data-act="file">${ic("camera")}${esc(t("pickPhoto"))}</button>` : `<button class="shutter-t" data-act="retrycam">${esc(t("retry"))}</button>`) : `<button class="shutter" data-act="snap" aria-label="${esc(t("snap"))}"></button>`)}</div></div>
-    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint") + (W.camErr ? "" : " · " + t("camTap")))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t(W.nativeErr === "bad" ? "nativeBad" : "nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
+    <p class="hint">${ic("camera", "s")}${esc(has ? "" : t("camHint") + (W.camErr || !S.tapOK ? "" : " · " + t("camTap")))}</p>${has ? "" : `<button class="ghost wide" data-act="native">${ic("zap")}${esc(t("nativeCam"))}</button>`}${W.nativeErr ? `<p class="errTxt">${esc(t(W.nativeErr === "bad" ? "nativeBad" : "nativeStale"))}</p>` : ""}<input type="file" id="file" accept="image/*" capture="environment" hidden>`;
   else cam = `<p class="hint">${esc(t("noPhotoStep"))}</p>`;
   return `${head}<main class="view wv"><div class="qh"><span class="qi">${ic(st.ic || "circle-check")}</span><div><h2>${esc(L(st.t))}</h2>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><div class="opts">${opts}</div>${cam}</main>
   <footer class="wf"><button class="ghost" data-act="wback" ${W.i === 0 ? "disabled" : ""}>${ic("chevron-left")}${esc(t("back"))}</button><button class="cta" data-act="wnext" ${ok ? "" : "disabled"}>${esc(W.i === N - 1 ? t("review") : t("next"))}${ic("chevron-right")}</button></footer>`;
