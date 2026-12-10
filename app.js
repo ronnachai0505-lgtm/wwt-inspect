@@ -51,7 +51,7 @@ function chipsHTML() {
   const g = S.gps, gc = g ? (g.acc <= C.GPS_MAX_ACCURACY_M ? "ok" : "warn") : "warn", gt = g ? `±${g.acc} m` : (wid == null || wid === -1 ? t("gpsNo") : t("gpsWait"));
   return `<span class="chip ${gc}">${ic("map-pin")}${esc(gt)}</span>` + (navigator.onLine ? `<span class="chip ok">${t("online")}</span>` : `<span class="chip bad">${ic("wifi-off")}${t("offline")}</span>`) + (S.pending ? `<span class="chip warn">${t("pending")} ${S.pending}</span>` : "");
 }
-function paintChips() { document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
+function paintChips() { const r = document.getElementById("app"); if (r) r.__dirty = true; document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
 
 // ---------- โหลดข้อมูล ----------
 const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c]) : t("eServer"));
@@ -393,18 +393,49 @@ function render() {
   paint();
   const now = top && key === S.sheetKey && document.querySelector(".sheet"); if (now) now.scrollTop = top; S.sheetKey = key;
 }
+// แก้เฉพาะส่วนที่เปลี่ยน แทนการวาดทั้งหน้าใหม่ (ฉาก/ภาพ/แอนิเมชันที่ไม่เปลี่ยนจะไม่กะพริบหรือเริ่มใหม่); พังเมื่อไรให้ใช้ innerHTML เดิม
+function morphInto(root, html) {
+  try {
+    const tpl = document.createElement("template"); tpl.innerHTML = html;
+    const kind = n => n.nodeType === 1 ? n.nodeName + "." + (n.getAttribute("class") || "") : n.nodeType;
+    const sync = (x, y) => {
+      if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+      if (x.isEqualNode(y)) return;
+      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+      for (const at of y.attributes) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      walk(x, y);
+    };
+    const walk = (a, b) => {
+      const an = [...a.childNodes], bn = [...b.childNodes], m = Math.min(an.length, bn.length);
+      let s = 0; while (s < m && kind(an[s]) === kind(bn[s])) s++;
+      let e = 0; while (e < m - s && kind(an[an.length - 1 - e]) === kind(bn[bn.length - 1 - e])) e++;
+      for (let i = 0; i < s; i++) sync(an[i], bn[i]);
+      for (let k = 1; k <= e; k++) sync(an[an.length - k], bn[bn.length - k]);
+      const om = an.slice(s, an.length - e), nm = bn.slice(s, bn.length - e);
+      if (om.length || nm.length) {   // ส่วนกลางที่ไม่ตรงกัน (เช่นแบนเนอร์แทรกขึ้นมา) แทนเฉพาะช่วงนี้
+        const ref = om.length ? om[om.length - 1].nextSibling : (e ? an[an.length - e] : null);
+        om.forEach(n => n.remove()); nm.forEach(n => a.insertBefore(n.cloneNode(true), ref));
+      }
+    };
+    walk(root, tpl.content); return true;
+  } catch (e) { return false; }
+}
 function paint() {
   document.documentElement.lang = S.lang; applyTheme();
   const root = $("app"); document.body.classList.toggle("authpg", !S.user); document.body.classList.toggle("wiz", !!(S.user && S.W)); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "").replace(/ transform="scale\(0\.02\)"/g, "") : SCENE_LOGIN); } }
-  if (!S.user) { root.innerHTML = authHTML() + sheetHTML(); return; }
-  if (S.W) { root.innerHTML = wizardHTML(); afterWizard(); return; }
+  if (!S.user) { root.__h = null; root.innerHTML = authHTML() + sheetHTML(); return; }
+  if (S.W) { root.__h = null; root.innerHTML = wizardHTML(); afterWizard(); return; }
   ls.set("tab", S.tab);
   const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : SYS_TABS.includes(S.tab) ? subnavHTML() + sysView() : adminHTML();
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
-  root.innerHTML = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
+  const html = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
   <nav class="tabbar" aria-label="${esc(t("app"))}">${tabs.map(([k, i, l, on]) => `<button class="${on() ? "on" : ""}"${on() ? ' aria-current="page"' : ""} data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
   ${sheetHTML()}${S.lb ? lightboxHTML() : ""}`;
+  // หน้าเหมือนเดิมทุกตัวอักษร = ไม่วาดใหม่ (กันภาพ/แอนิเมชันกะพริบตอนเปิดแอปที่ render ซ้ำหลายรอบ)
+  if (root.__h === html && !root.__dirty) return;
+  const first = !root.__h; root.__h = html; root.__dirty = false;
+  if (first || !morphInto(root, html)) root.innerHTML = html;
   if (S.tab === "photos") hydrateThumbs(); if (S.lb) hydrateLightbox();
 }
 function sheetHTML() {
