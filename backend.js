@@ -96,7 +96,8 @@ const Api = {
   // ข้อมูลระบบบำบัด (ชีทบันทึกประจำวัน): อ่าน = ทุกคนที่ล็อกอิน, บันทึก = ผู้ดูแล; ไม่เข้าคิวออฟไลน์ (กันค่าเก่าทับค่าใหม่)
   async ehsPreview() { return await call("ehs_preview", {}); },
   async ehsStatus() { return await call("ehs_status", {}); },
-  async ehsRequest(forms, mode) { return await call("ehs_request", { forms, mode }); },
+  async ehsRequest(forms, mode, queue) { return await call("ehs_request", { forms, mode, queue: !!queue }); },
+  async ehsCancel() { return await call("ehs_cancel", {}); },
   async ehsPairOk(code) { return await call("ehs_pair_ok", { code }); },
   async wwtDay(date, n) { const q = {}; if (date) q.date = date; if (n) q.n = n; return await call("wwt_day", q); },
   async wwtSave(date, v) { return await call("wwt_save", { date, v }); },

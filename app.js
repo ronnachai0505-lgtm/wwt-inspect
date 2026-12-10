@@ -348,13 +348,14 @@ function sysInHTML() {
   <section class="card"><h3>${esc(t("ehsT"))}</h3><p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
 }
 // ---------- รายงานระบบโรงงาน (EHS): โหมดทดลองกรอก ----------
+const ehsAgo = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " " + t("ehsM") : Math.floor(m / 60) + " " + t("ehsH") + " " + (m % 60) + " " + t("ehsM"); };
 const ehsBusy = st => !!(st && st.job && (st.job.status === "pending" || st.job.status === "running"));
 async function ehsLoad(full) {
   const E = S.ehs; if (!E) return;
   clearTimeout(E.timer);
   try {
     if (full) { E.pv = null; E.err = ""; render(); E.pv = await B.ehsPreview(); }
-    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null || st.seen > 90, st.canReal, st.sent]);
+    const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null ? -1 : st.seen > 90 ? Math.floor(st.seen / 60) : 0, st.canReal, st.sent]);
     E.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
   } catch (x) { if (x.code === "auth") return forceLogout(); E.err = ehsErr(x.code); if (S.sheet === "ehs") render(); }
   // ถามต่อเฉพาะตอนยังมีอะไรเปลี่ยนได้: ส่งครบแล้วหยุด; จอดับ/สลับแอปให้ถามห่างขึ้น
@@ -365,16 +366,16 @@ const ehsErr = c => ({ ehsnopc: t("ehsPcOff"), ehschanged: t("ehsChanged"), ehsb
 function ehsHTML() {
   const E = S.ehs || {}, pv = E.pv, st = E.st, job = st && st.job;
   const pair = st && st.pair ? `<div class="warnbox"><b>${esc(t("ehsPairQ"))}</b><p class="mono ehscode">${esc(st.pair)}</p><small>${esc(t("ehsPairHint"))}</small><button class="cta sm" data-act="ehspair" data-v="${esc(st.pair)}">${esc(t("approve"))}</button></div>` : "";
-  const pc = st ? `<p class="${st.seen != null && st.seen <= 90 ? "okTxt" : "hint"}">${esc(t(!st.paired ? "ehsNoPc" : st.seen != null && st.seen <= 90 ? "ehsPcOn" : "ehsPcOff"))}</p>` : "";
+  const pc = st ? `<p class="${st.seen != null && st.seen <= 90 ? "okTxt" : "hint"}">${esc(!st.paired ? t("ehsNoPc") : st.seen != null && st.seen <= 90 ? t("ehsPcOn") : st.seen != null ? t("ehsPcOffFor") + " " + ehsAgo(st.seen) : t("ehsPcOff"))}</p>` : "";
   const forms = pv ? ["form1", "form2", "form3"].filter(k => pv.forms[k]).map(k => `<details class="ehsf" ${pv.blocked[k] ? "open" : ""}><summary><b>${esc(t("ehs_" + k))}</b>${pv.blocked[k] ? ic("triangle-alert", "s") : ic("circle-check", "s")}</summary>${pv.blocked[k] ? `<p class="errTxt">${esc(pv.blocked[k])}</p>` : ""}<dl>${Object.entries(pv.forms[k]).map(([n, v]) => `<div><dt>${esc(n)}</dt><dd>${v === null ? "—" : esc(String(v))}</dd></div>`).join("")}</dl></details>`).join("") : "";
-  const res = job ? `<div class="okbox ehsres"><div><b>${esc(t(job.status === "done" && job.mode === "real" ? "ehsS_sent" : "ehsS_" + job.status))}</b> · ${esc(job.date)}${(job.results || []).map(r => `<p>${r.n ? esc(t("ehs_form" + r.n)) + ": " : ""}${r.sent ? esc(t("ehsSent") + " " + (r.record || "")) : r.dup && job.mode === "real" ? esc(t("ehsDup") + " · " + t("ehsNotSent")) : r.ok ? esc(t("ehsMatch")) : esc(r.msg)}${r.dup && job.mode !== "real" ? " · " + esc(t("ehsDup")) : ""}${r.unchanged === false ? " · " + esc(t("ehsCheckWeb")) : ""}</p>`).join("")}</div></div>` : "";
+  const res = job ? `<div class="okbox ehsres"><div><b>${esc(t(job.status === "done" && job.mode === "real" ? "ehsS_sent" : job.status === "pending" && job.q ? "ehsS_queued" : "ehsS_" + job.status))}</b> · ${esc(job.date)}${job.status === "pending" && job.exp ? " · " + esc(t("ehsQUntil")) + " " + esc(new Date(job.exp).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })) : ""}${job.status === "pending" ? `<div><button class="ghost" data-act="ehscancel">${esc(t("ehsCancel"))}</button></div>` : ""}${(job.results || []).map(r => `<p>${r.n ? esc(t("ehs_form" + r.n)) + ": " : ""}${r.sent ? esc(t("ehsSent") + " " + (r.record || "")) : r.dup && job.mode === "real" ? esc(t("ehsDup") + " · " + t("ehsNotSent")) : r.ok ? esc(t("ehsMatch")) : esc(r.msg)}${r.dup && job.mode !== "real" ? " · " + esc(t("ehsDup")) : ""}${r.unchanged === false ? " · " + esc(t("ehsCheckWeb")) : ""}</p>`).join("")}</div></div>` : "";
   const can = pv && st && st.paired && !(st.sent && st.sent.all) && !ehsBusy(st) && !E.sending && ["form1", "form2", "form3"].some(k => pv.forms[k] && !pv.blocked[k]);
   const sent = st && st.sent && st.sent.all, done = sent ? `<div class="warnbox ehsres"><b class="okTxt">${esc(t("ehsSentT"))} · ${esc(new Date(st.sent.at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }))}</b><p>${esc(t("ehsSentD"))}</p></div>` : "";
   return `<h3>${esc(t("ehsT"))}</h3><p class="hint">${esc(t("ehsModes"))}</p>${pair}${sent ? done : pc}
   ${pv ? `<p class="hint">${esc(t("ehsData"))} ${esc(pv.date)}</p>${pv.warnings.map(w => `<p class="hint">${esc(w)}</p>`).join("")}${forms}` : (E.err ? "" : `<p class="hint">…</p>`)}
   ${res}${E.err ? `<p class="errTxt">${esc(E.err)}</p>` : ""}
-  ${E.confirm && can ? `<div class="warnbox ehsconf"><b>${esc(t("ehsConfT"))} ${esc(pv.date)}</b><ul>${["form1", "form2", "form3"].filter(k => pv.forms[k] && !pv.blocked[k]).map(k => `<li>${esc(t("ehs_" + k))}</li>`).join("")}</ul><p class="errTxt">${esc(t("ehsNoUndo"))}</p><div class="row"><button class="ghost" data-act="ehsconf" data-v="">${esc(t("cancel"))}</button><button class="cta bad" data-act="ehsrun" data-v="real">${esc(t("ehsConfYes"))}</button></div></div>`
-  : `<div class="row"><button class="cta" data-act="ehsrun" data-v="dry" ${can ? "" : "disabled"}>${esc(t("ehsRun"))}</button><button class="cta bad" data-act="ehsconf" data-v="1" ${can && st.canReal ? "" : "disabled"}>${esc(t("ehsReal"))}</button></div>`}
+  ${E.confirm && can ? `<div class="warnbox ehsconf"><b>${esc(t("ehsConfT"))} ${esc(pv.date)}</b><ul>${["form1", "form2", "form3"].filter(k => pv.forms[k] && !pv.blocked[k]).map(k => `<li>${esc(t("ehs_" + k))}</li>`).join("")}</ul>${E.confirmQ ? `<p class="hint">${esc(t("ehsQNote"))}</p>` : ""}<p class="errTxt">${esc(t("ehsNoUndo"))}</p><div class="row"><button class="ghost" data-act="ehsconf" data-v="">${esc(t("cancel"))}</button><button class="cta bad" data-act="ehsrun" data-v="real">${esc(t("ehsConfYes"))}</button></div></div>`
+  : `<div class="row"><button class="cta" data-act="ehsrun" data-v="dry" ${can ? "" : "disabled"}>${esc(t("ehsRun"))}</button><button class="cta bad" data-act="ehsconf" data-v="1" ${can ? "" : "disabled"}>${esc(t(st && st.canReal ? "ehsReal" : "ehsRealQ"))}</button></div>`}
   <button class="ghost wide" data-act="sheetclose">${esc(t("close"))}</button>`;
 }
 function sysView() { const T = S.tab; return T === "systr" ? sysTrHTML() : T === "syschem" ? sysChemHTML() : T === "sysin" ? sysInHTML() : sysNowHTML(); }
@@ -743,8 +744,9 @@ document.addEventListener("click", async e => {
     case "sysreload": loadSys(S.tab, true); return;
     case "ehsopen": if (!isAdmin()) return; clearTimeout(S.ehs && S.ehs.timer); S.ehs = {}; S.sheet = "ehs"; ehsLoad(true); return;
     case "ehspair": { const E = S.ehs; try { await B.ehsPairOk(v); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
-    case "ehsconf": if (S.ehs) { S.ehs.confirm = !!v; render(); } return;
-    case "ehsrun": { const E = S.ehs; if (!E || !E.pv || E.sending) return; const mode = v === "real" && E.confirm ? "real" : "dry"; E.confirm = false; E.sending = true; E.err = ""; render(); try { await B.ehsRequest(E.pv.forms, mode); } catch (x) { E.err = ehsErr(x.code); if (x.code === "ehschanged") { E.sending = false; await ehsLoad(true); E.err = ehsErr(x.code); render(); return; } } E.sending = false; E.sig = ""; render(); ehsLoad(false); return; }
+    case "ehscancel": { const E = S.ehs; if (!E) return; try { await B.ehsCancel(); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
+    case "ehsconf": if (S.ehs) { S.ehs.confirm = !!v; S.ehs.confirmQ = !!v && !(S.ehs.st && S.ehs.st.canReal); render(); } return;
+    case "ehsrun": { const E = S.ehs; if (!E || !E.pv || E.sending) return; const mode = v === "real" && E.confirm ? "real" : "dry", q = mode === "real" && !!E.confirmQ; E.confirm = false; E.confirmQ = false; E.sending = true; E.err = ""; render(); try { await B.ehsRequest(E.pv.forms, mode, q); } catch (x) { E.err = ehsErr(x.code); if (x.code === "ehschanged") { E.sending = false; await ehsLoad(true); E.err = ehsErr(x.code); render(); return; } } E.sending = false; E.sig = ""; render(); ehsLoad(false); return; }
     case "syssave": {
       const Y = S.sys; if (Y.busy || !isAdmin()) return;
       if (!navigator.onLine) { Y.err = t("sOffline"); Y.ok = ""; break; }
