@@ -345,18 +345,55 @@ function sysInHTML() {
   ${Y.ok ? `<div class="okbox">${ic("circle-check")}<span>${esc(Y.ok)}</span></div>` : ""}
   ${Y.warn && Y.warn.length ? `<div class="warnbox"><b>${esc(t("sWarnT"))}</b><ul>${Y.warn.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
   <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>
-  <section class="card"><h3>${esc(t("ehsT"))}</h3><p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
+  <section class="card"><h3>${esc(t("ehsT"))}</h3>${isAdmin() ? ehsTrackHTML(ehsMini.st) : ""}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
 }
 // ---------- รายงานระบบโรงงาน (EHS): โหมดทดลองกรอก ----------
 const ehsAgo = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " " + t("ehsM") : Math.floor(m / 60) + " " + t("ehsH") + " " + (m % 60) + " " + t("ehsM"); };
 const ehsBusy = st => !!(st && st.job && (st.job.status === "pending" || st.job.status === "running"));
+// ---- แถบสถานะการส่งรายงาน EHS (การ์ดในหน้า "ข้อมูลระบบ" > กรอก): สั่งส่ง → รับงาน → กรอกเว็บ → ตรวจผล ----
+const ehsMini = { st: null, sig: "", timer: 0, on: false };
+const hhmm = ms => new Date(ms).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+function ehsTrackHTML(st) {
+  if (!st) return `<div class="etk idle"><div class="etk-h"><span class="etk-dot"></span><b>${esc(t("ehsTkLoad"))}</b></div></div>`;
+  const job = st.job, sent = st.sent || {}, real = job && job.mode === "real";
+  let done = 0, tone = "idle", head = "ehsHNone", sub = "";
+  if (sent.all) { done = 4; tone = "ok"; head = "ehsHDone"; sub = t("ehsTkAt") + " " + hhmm(sent.at); }
+  else if (real) {
+    const sx = job.status;
+    if (sx === "pending") { done = 1; tone = "run"; head = "ehsHQ"; sub = (job.exp ? t("ehsQUntil") + " " + hhmm(job.exp) : ""); }
+    else if (sx === "running") { done = 2; tone = "run"; head = "ehsHRun"; }
+    else if (sx === "done") { done = 3; tone = "warn"; head = "ehsHPart"; }
+    else if (sx === "unknown") { done = 2; tone = "warn"; head = "ehsHUnk"; }
+    else if (sx === "error" || sx === "login_needed") { done = (job.results || []).length ? 2 : 1; tone = "bad"; head = "ehsHBad"; }
+    else if (sx === "expired") { done = 1; tone = "bad"; head = "ehsHExp"; }
+    else if (sx === "changed") { done = 0; tone = "bad"; head = "ehsHChg"; }
+    else { done = 0; tone = "idle"; head = "ehsHCancel"; }
+  } else if (job) sub = t("ehsTkDry") + " · " + t("ehsS_" + job.status);
+  const labels = ["ehsSt1", "ehsSt2", "ehsSt3", "ehsSt4"];
+  const steps = labels.map((k, i) => { const c = i < done ? "ok" : i === done && tone !== "idle" ? (tone === "run" ? "run" : tone) : "todo"; return `<li class="${c}"><i>${c === "ok" ? ic("check", "s") : c === "bad" ? ic("x", "s") : c === "warn" ? ic("triangle-alert", "s") : i + 1}</i><span>${esc(t(k))}</span></li>`; }).join("");
+  const res = (job && job.results) || [], sn = sent.n || [];
+  const chips = [1, 2, 3].map(n => { const r = res.find(x => x.n === n); const c = sn.includes(n) || (r && r.ok && real) ? "ok" : r && !r.ok ? "bad" : "todo"; return `<span class="etc ${c}">${c === "ok" ? ic("circle-check", "s") : c === "bad" ? ic("triangle-alert", "s") : ic("clock", "s")}${esc(t("ehsFS" + n))}</span>`; }).join("");
+  const who = real && job.status === "pending" ? `<div class="etk-w"><span class="${st.seen != null && st.seen <= 90 ? "on" : ""}">${esc(t("ehsWPc"))} ${esc(st.seen != null && st.seen <= 90 ? t("ehsWOn") : t("ehsWOff"))}</span><span class="${st.cloudSeen != null && st.cloudSeen <= 1500 ? "on" : ""}">${esc(t("ehsWCloud"))} ${esc(st.cloudSeen != null ? t("ehsWLast") + " " + ehsAgo(st.cloudSeen) : t("ehsWNone"))}</span></div>` : "";
+  return `<div class="etk ${tone}" role="status"><div class="etk-h"><span class="etk-dot"></span><div><b>${esc(t(head))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div><ol class="etk-s">${steps}</ol><div class="etk-c">${chips}</div>${who}</div>`;
+}
+async function ehsMiniGo() {
+  ehsMini.timer = 0;
+  if (!isAdmin() || S.tab !== "sysin") { ehsMini.on = false; return; }
+  if (document.hidden) { ehsMini.timer = setTimeout(ehsMiniGo, 5000); return; }
+  try {
+    const st = await B.ehsStatus(), sig = JSON.stringify([st.job && [st.job.status, st.job.exp, (st.job.results || []).length], st.sent, st.seen == null ? -1 : st.seen > 90 ? 1 : 0, st.cloudSeen == null ? -1 : Math.floor(st.cloudSeen / 60)]);
+    ehsMini.st = st; if (sig !== ehsMini.sig) { ehsMini.sig = sig; if (S.tab === "sysin" && !S.W && !S.sheet) render(); }
+  } catch (x) { if (x && x.code === "auth") { ehsMini.on = false; return; } }
+  ehsMini.timer = setTimeout(ehsMiniGo, ehsBusy(ehsMini.st) ? 6000 : 30000);
+}
+const ehsMiniKick = () => { if (!ehsMini.on && isAdmin() && S.tab === "sysin" && !S.W) { ehsMini.on = true; ehsMiniGo(); } };
 async function ehsLoad(full) {
   const E = S.ehs; if (!E) return;
   clearTimeout(E.timer);
   try {
     if (full) { E.pv = null; E.err = ""; render(); E.pv = await B.ehsPreview(); }
     const st = await B.ehsStatus(), sig = JSON.stringify([st.paired, st.pair, st.job, st.seen == null ? -1 : st.seen > 90 ? Math.floor(st.seen / 60) : 0, st.canReal, st.sent]);
-    E.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
+    E.st = st; ehsMini.st = st; if (full || sig !== E.sig) { E.sig = sig; if (S.sheet === "ehs") render(); }
   } catch (x) { if (x.code === "auth") return forceLogout(); E.err = ehsErr(x.code); if (S.sheet === "ehs") render(); }
   // ถามต่อเฉพาะตอนยังมีอะไรเปลี่ยนได้: ส่งครบแล้วหยุด; จอดับ/สลับแอปให้ถามห่างขึ้น
   if (S.sheet === "ehs" && S.ehs === E && !(E.st && E.st.sent && E.st.sent.all)) E.timer = setTimeout(() => document.hidden ? ehsLoad.idle(E) : ehsLoad(false), 5000);
@@ -433,6 +470,7 @@ function paint() {
   <nav class="tabbar" aria-label="${esc(t("app"))}">${tabs.map(([k, i, l, on]) => `<button class="${on() ? "on" : ""}"${on() ? ' aria-current="page"' : ""} data-act="tab" data-v="${k}">${ic(i)}<span>${esc(t(l))}</span></button>`).join("")}</nav>
   ${sheetHTML()}${S.lb ? lightboxHTML() : ""}`;
   // หน้าเหมือนเดิมทุกตัวอักษร = ไม่วาดใหม่ (กันภาพ/แอนิเมชันกะพริบตอนเปิดแอปที่ render ซ้ำหลายรอบ)
+  ehsMiniKick();
   if (root.__h === html && !root.__dirty) return;
   const first = !root.__h; root.__h = html; root.__dirty = false;
   if (first || !morphInto(root, html)) root.innerHTML = html;
@@ -856,5 +894,5 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
   } else { const u = await B.restore().catch(() => null); if (u) { S.user = u; await afterLogin(); } else render(); }
   setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
 })();
-window.__app = { S, load, render, startWizard };
+window.__app = { S, load, render, startWizard, ehsMini, ehsTrackHTML };
 })();
