@@ -871,6 +871,24 @@ document.addEventListener("input", e => {
 document.addEventListener("keydown", e => { if (e.key === "Enter" && !S.user && e.target.dataset && e.target.dataset.bind) { const b = document.querySelector('[data-act=dologin],[data-act=dosignup]'); if (b) b.click(); } if (!S.lb) return; if (e.key === "Escape") { S.lb = null; render(); } if (e.key === "ArrowRight") lbMove(1); if (e.key === "ArrowLeft") lbMove(-1); });
 document.addEventListener("touchstart", e => { if (S.lb) tx = e.touches[0].clientX; }, { passive: true });
 document.addEventListener("touchend", e => { if (S.lb && tx != null) { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) lbMove(dx < 0 ? 1 : -1); } tx = null; }, { passive: true });
+/* เดสก์ท็อป: ลากด้วยเมาส์เลื่อนแถบแนวนอน (รูป/ชิป/แท็บ) เหมือนปัดบนมือถือ */
+(() => {
+  const SEL = ".strip,.fchips,.segc.s4,.tscroll"; let d = null, moved = false;
+  document.addEventListener("pointerdown", e => {
+    moved = false; if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = e.target.closest && e.target.closest(SEL); if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+    d = { el, x: e.clientX, l: el.scrollLeft }; moved = false;
+  });
+  document.addEventListener("pointermove", e => {
+    if (!d) return; const dx = e.clientX - d.x;
+    if (!moved && Math.abs(dx) > 5) { moved = true; d.el.classList.add("dragging"); }
+    if (moved) { d.el.scrollLeft = d.l - dx; e.preventDefault(); }
+  });
+  const end = () => { if (d) { d.el.classList.remove("dragging"); d = null; } };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  document.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(SEL)) e.preventDefault(); });
+})();
 addEventListener("online", () => { B.flush().then(() => load(true)); paintChips(); }); addEventListener("offline", paintChips);
 // พับแอป → ปิดกล้อง, กลับมา → เปิดใหม่ (ไม่งั้นภาพ/โฟกัสค้าง) ยกเว้นตอนไปใช้กล้องเครื่อง
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (!S.nativePick) closeCam(); return; } if (S.W && S.W.phase === "step" && !S.stream && !S.W.camErr && S.W.items[S.W.i].p) openCam(); });

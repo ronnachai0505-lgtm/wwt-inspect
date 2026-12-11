@@ -355,3 +355,4 @@ input[type=date].inp{min-height:48px}
 .etc.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}.etc.bad{color:var(--badTx);border-color:color-mix(in srgb,var(--badTx) 40%,transparent)}
 .etk-w{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:.78rem;color:var(--mute)}.etk-w span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line);margin-right:6px}.etk-w span.on::before{background:var(--ok)}
 @media(prefers-reduced-motion:reduce){.etk-dot,.etk-s i{animation:none!important}}
+@media (hover:hover) and (pointer:fine){.strip,.fchips,.segc.s4,.tscroll{cursor:grab}.strip.dragging,.fchips.dragging,.segc.s4.dragging,.tscroll.dragging{cursor:grabbing;scroll-snap-type:none;user-select:none}.strip img,.strip button{-webkit-user-drag:none}}
