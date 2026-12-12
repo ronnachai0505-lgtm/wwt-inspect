@@ -355,7 +355,8 @@ const ehsMini = { st: null, sig: "", timer: 0, on: false };
 const hhmm = ms => new Date(ms).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 function ehsTrackHTML(st) {
   if (!st) return `<div class="etk idle"><div class="etk-h"><span class="etk-dot"></span><b>${esc(t("ehsTkLoad"))}</b></div></div>`;
-  const job = st.job, sent = st.sent || {}, real = job && job.mode === "real";
+  const j0 = st.job, fresh = j0 && (j0.status === "pending" || j0.status === "running" || (j0.at && new Date(j0.at).toDateString() === new Date().toDateString()));
+  const job = fresh ? j0 : null, sent = st.sent || {}, real = job && job.mode === "real";   // งานของวันก่อน ไม่นับเป็นสถานะวันนี้
   let done = 0, tone = "idle", head = "ehsHNone", sub = "";
   if (sent.all) { done = 4; tone = "ok"; head = "ehsHDone"; sub = t("ehsTkAt") + " " + hhmm(sent.at); }
   else if (real) {
