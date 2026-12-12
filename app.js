@@ -579,8 +579,8 @@ function photosHTML() {
   else if (S.loadErr && !S.reports) body = errBox();
   else if (!shown.length) body = `<div class="empty">${ic("image-off", "big")}<span>${esc(t("noData"))}</span></div>`;
   else if (F.code === "all") body = shown.map(r => { const nb = badItems(r).length; return `<article class="rep"><div class="rh"><div><b>${fmtDT(r.ts)}</b><small>${esc(r.emp)}</small></div><span class="badge ${nb ? "bad" : "ok"}">${nb ? `${nb} ${esc(t("problems"))}` : esc(t("ok"))}</span></div>
-    <div class="strip">${pit.map(it => `<button class="th ${isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(it.p)}">${r.tid && r.tid[it.p] ? `<img data-ref="${esc(r.tid[it.p])}" alt="">` : ic("image-off")}<i>${esc(L(it.t))}</i></button>`).join("")}</div></article>`; }).join("");
-  else { const it = pit.find(i => i.p === F.code); body = `<div class="grid">${shown.map(r => `<button class="th sq ${it && isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(F.code)}"><img data-ref="${esc(r.tid[F.code])}" alt=""><i>${fmtDT(r.ts)}</i></button>`).join("")}</div>`; }
+    <div class="strip">${pit.map(it => `<button class="th ${isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(it.p)}">${r.tid && r.tid[it.p] ? `<img data-ref="${esc(r.tid[it.p])}" alt="" decoding="async">` : ic("image-off")}<i>${esc(L(it.t))}</i></button>`).join("")}</div></article>`; }).join("");
+  else { const it = pit.find(i => i.p === F.code); body = `<div class="grid">${shown.map(r => `<button class="th sq ${it && isBadV(it, r.a[it.k]) ? "bad" : ""}" data-act="open" data-id="${esc(r.id)}" data-p="${esc(F.code)}"><img data-ref="${esc(r.tid[F.code])}" alt="" decoding="async"><i>${fmtDT(r.ts)}</i></button>`).join("")}</div>`; }
   return `<h2 class="vt">${esc(t("photosTitle"))}</h2>${areaBar()}
   <div class="searchbar">${ic("search")}<input id="q" type="search" placeholder="${esc(t("searchPh"))}" value="${esc(F.text)}" data-act="ftext"><label class="datebtn">${ic("calendar")}<input id="dt" type="date" value="${esc(F.date)}" data-act="fdate"></label></div>
   <div class="fchips">${chips}</div>
@@ -590,7 +590,10 @@ function photosHTML() {
 async function hydrateThumbs() {
   const byRef = {}; document.querySelectorAll("img[data-ref]").forEach(e => { (byRef[e.dataset.ref] = byRef[e.dataset.ref] || []).push(e); });
   const q = Object.keys(byRef), apply = m => Object.keys(m).forEach(r => (byRef[r] || []).forEach(e => { if (e.isConnected && m[r]) { e.src = m[r]; e.classList.add("in"); } }));
-  const worker = async () => { while (q.length) { const part = q.splice(0, 4); try { apply(await B.imgs(part, "t")); } catch (e) {} } };
+  // 1) รูปที่อยู่ในเครื่องแล้ว (หน่วยความจำ/IndexedDB) ขึ้นทันทีในรอบเดียว  2) ที่เหลือโหลดจากเซิร์ฟเวอร์ ชุดละ 6 รูป 3 สายพร้อมกัน
+  try { const m0 = {}; await Promise.all(q.map(async r => { const v = B.peek && (B.peek(r, "t") || (await B.cachedImg(r, "t"))); if (v) m0[r] = v; })); apply(m0); } catch (e) {}
+  const todo = q.filter(r => !(B.peek && B.peek(r, "t")));
+  const worker = async () => { while (todo.length) { const part = todo.splice(0, 6); try { apply(await B.imgs(part, "t")); } catch (e) {} } };
   await Promise.all([worker(), worker(), worker()]);
   prefetchMed();
 }

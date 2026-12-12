@@ -64,12 +64,13 @@ const Api = {
   async summary() { return (await call("summary", { days: 60 })).reports; },
   async imgs(refs, k) {
     const kk = k || "t", ck = r => kk + r, out = {};
-    if (kk !== "f") for (const r of refs) if (!cache.has(ck(r))) { try { const o = await get("imgs", ck(r)); if (o && o.data) cache.set(ck(r), o.data); } catch (e) {} }
+    if (kk !== "f") await Promise.all(refs.filter(r => !cache.has(ck(r))).map(async r => { try { const o = await get("imgs", ck(r)); if (o && o.data) cache.set(ck(r), o.data); } catch (e) {} }));   // อ่าน IndexedDB พร้อมกัน
     const need = refs.filter(r => !cache.has(ck(r)));
     for (let i = 0; i < need.length; i += 8) { const j = await call("imgs", { ids: need.slice(i, i + 8), k: kk }); Object.entries(j.data).forEach(([a, b]) => { cache.set(ck(a), b); if (kk !== "f") { if (kk === "m") count("imgs").then(n => n > 150 ? clear("imgs") : 0).catch(() => {}); put("imgs", { ref: ck(a), data: b }).catch(() => {}); } }); }
     refs.forEach(r => { if (cache.has(ck(r))) out[r] = cache.get(ck(r)); }); return out;
   },
   peek: (r, k) => cache.get((k || "t") + r),
+  async cachedImg(r, k) { const key = (k || "t") + r; try { const o = await get("imgs", key); if (o && o.data) { cache.set(key, o.data); return o.data; } } catch (e) {} return null; },
   async adminUsers() { return (await call("admin_users", {})).users; },
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
   async adminUserDel(code) { await call("admin_user_del", { code }); return code; },
