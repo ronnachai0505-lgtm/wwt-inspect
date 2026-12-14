@@ -99,10 +99,10 @@ function learnHTML() {
   if (ln.res) { const r = ln.res; return `<h2 class="vt">${esc(t("learnT"))}</h2><section class="card"><div class="lres ${r.pass ? "ok" : "bad"}">${ic(r.pass ? "award" : "circle-alert")}<b>${esc(t(r.pass ? "resPass" : "resFail"))}</b><span>${esc(t("youGot"))} ${r.score}/${r.total} · ${esc(t("passNeed"))} ${r.passScore}</span></div>
     ${r.wrong.length ? `<div class="lbl">${esc(t("wrongT"))}</div>${r.wrong.map(w => `<div class="qw"><b>${w.n}. ${esc(L(w.q))}</b>${w.correct ? `<small>✔ ${esc(L(w.correct))}</small>` : ""}</div>`).join("")}` : ""}
     <button class="cta" data-act="lback">${esc(t("back"))}</button></section>`; }
-  if (ln.quiz) { const q = ln.quiz; if (q.loading) return `<h2 class="vt">${esc(t("learnT"))}</h2><div class="empty">${esc(t("loading"))}</div>`;
+  if (ln.quiz) { const q = ln.quiz; if (q.loading) return `<h2 class="vt">${esc(t("learnT"))}</h2>${ldg("loading")}`;
     return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}${q.questions.map((x, i) => `<section class="card"><b>${i + 1}. ${esc(L(x.q))}</b>${x.opts.map(o => `<button class="qopt ${ln.ans[x.n] === o.k ? "sel" : ""}" data-act="lans" data-n="${x.n}" data-k="${o.k}">${esc(L(o))}</button>`).join("")}</section>`).join("")}
     <button class="cta" data-act="lsubmit" ${S.busy ? "disabled" : ""}>${esc(t("submitQ"))}</button><button class="cta ghost" data-act="lback">${esc(t("back"))}</button>`; }
-  if (!D) return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}<div class="empty">${esc(t("loading"))}</div>`;
+  if (!D) return `<h2 class="vt">${esc(t("learnT"))}</h2>${err}${ldg("loading")}`;
   const areaOf = a => { const x = areaById(a); return x ? L(x.name) : a; };
   const rows = D.lessons.filter(l => l.area === S.areaId || activeAreas().length < 2).map(l => { const m = D.mine[l.id];
     return `<section class="card"><div class="sech"><h3>${l.order}. ${esc(L(l.title))}</h3>${m ? `<span class="badge ${m.passed ? "ok" : "warn"}">${esc(t(m.passed ? "passed" : "notYet"))}</span>` : ""}</div>
@@ -252,7 +252,8 @@ async function loadSys(tab, force) {
 }
 function sysGo(d) { const Y = S.sys; if (!d || d < SYS_MIN || d > bkkToday()) return; Y.date = d === sysLast() ? null : d; loadSys("sys"); }
 const sysErrBox = () => S.sys.err ? `<div class="errbox">${esc(S.sys.err)}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : "";
-const sysBusy = () => S.sys.slow ? `<div class="errbox">${esc(t("sSlow"))}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : S.sys.busy ? `<div class="hint">${esc(t("sLoading"))}</div>` : S.sys.stale && !S.sys.err ? `<div class="hint">${esc(t("sUpdating"))}</div>` : "";
+function ldg(k) { return `<div class="ldg" role="status"><i></i><span>${esc(t(k).replace(/(…|\.\.\.)$/, ""))}</span></div>`; }
+const sysBusy = () => S.sys.slow ? `<div class="errbox">${esc(t("sSlow"))}<button data-act="sysreload">${esc(t("sRetry"))}</button></div>` : S.sys.busy ? ldg("sLoading") : S.sys.stale && !S.sys.err ? ldg("sUpdating") : "";
 function sysDateBar(ymd, data) {
   const prev = ymd > SYS_MIN, next = ymd < data.today;
   return `<div class="sdate"><button class="iconbtn" data-act="sysday" data-v="-1" aria-label="${esc(t("sPrevDay"))}" ${prev ? "" : "disabled"}>${ic("chevron-left")}</button><label class="sdpick"><b>${esc(fmtYmd(ymd))}${ic("calendar")}</b><small>${esc(t("sLastDate"))}: ${esc(fmtYmd(data.last))}</small><input id="sdp" type="date" data-act="syspick" min="${SYS_MIN}" max="${esc(bkkToday())}" value="${esc(ymd)}" aria-label="${esc(t("sInDate"))}"></label><button class="iconbtn" data-act="sysday" data-v="1" aria-label="${esc(t("sNextDay"))}" ${next ? "" : "disabled"}>${ic("chevron-right")}</button></div>`;
@@ -289,7 +290,7 @@ function sysChart(series, o) {
   const grid = [0, 0.5, 1].map(f => { const v = mn + (mx - mn) * f, y = Y(v); return `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text x="${pl - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end">${numf(v, mx - mn < 20 ? 1 : 0)}</text>`; }).join("");
   const refs = (o.refs || []).filter(r => !nz(r.y)).map(r => `<line class="ref" x1="${pl}" x2="${W - pr}" y1="${Y(r.y).toFixed(1)}" y2="${Y(r.y).toFixed(1)}"/>`).join("");
   const body = series.map(s => {
-    if (o.bars) return s.v.map((v, i) => nz(v) ? "" : `<rect class="bar ${s.c}" x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, Y(mn) - Y(v)).toFixed(1)}" rx="1.5"/>`).join("");
+    if (o.bars) return s.v.map((v, i) => nz(v) ? "" : `<rect class="sbar ${s.c}" x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, Y(mn) - Y(v)).toFixed(1)}" rx="1.5"/>`).join("");
     let d = "", pen = false; s.v.forEach((v, i) => { if (nz(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true; });
     return `<path class="ln ${s.c}" d="${d}"/>${s.v.map((v, i) => nz(v) ? "" : `<circle class="pt ${s.c}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.2"/>`).join("")}`;
   }).join("");
@@ -575,7 +576,7 @@ function photosHTML() {
   const F = S.F, a = curArea(), list = filtered(), per = F.code === "all" ? 8 : 24, shown = list.slice(0, per * F.page), pit = photoItems(a);
   const chips = [["all", t("all")], ...pit.map(i => [i.p, L(i.t)])].map(([k, l]) => `<button class="fchip ${F.code === k ? "on" : ""}" data-act="fcode" data-v="${esc(k)}">${esc(l)}</button>`).join("");
   let body = "";
-  if (!S.reports && !S.loadErr) body = `<div class="empty">${esc(t("loading"))}</div>`;
+  if (!S.reports && !S.loadErr) body = ldg("loading");
   else if (S.loadErr && !S.reports) body = errBox();
   else if (!shown.length) body = `<div class="empty">${ic("image-off", "big")}<span>${esc(t("noData"))}</span></div>`;
   else if (F.code === "all") body = shown.map(r => { const nb = badItems(r).length; return `<article class="rep"><div class="rh"><div><b>${fmtDT(r.ts)}</b><small>${esc(r.emp)}</small></div><span class="badge ${nb ? "bad" : "ok"}">${nb ? `${nb} ${esc(t("problems"))}` : esc(t("ok"))}</span></div>
@@ -625,7 +626,7 @@ function adminHTML() {
   const urow = u => `<button class="urow" data-act="user" data-code="${esc(u.code)}"><span class="avatar">${esc(u.name.charAt(0).toUpperCase())}</span><div><b>${esc(u.name)}</b><small>${esc(u.code)} · ${esc(t(u.role === "admin" ? "roleAdmin" : "roleStaff"))}</small></div><span class="badge ${u.status === "active" ? "ok" : u.status === "pending" ? "warn" : "bad"}">${esc(t({ pending: "sPending", active: "sActive", disabled: "sDisabled" }[u.status]))}</span></button>`;
   return `<h2 class="vt">${esc(t("tabAdmin"))}</h2>${S.adm.err ? `<div class="errbox">${esc(S.adm.err)}<button data-act="admreload">${esc(t("retry"))}</button></div>` : ""}
   ${pend.length ? `<section class="card"><h3>${esc(t("pendingT"))} (${pend.length})</h3>${pend.map(u => `<div class="urow2"><div><b>${esc(u.name)}</b><small>${esc(u.code)}</small></div><button class="pill ok" data-act="quick" data-code="${esc(u.code)}" data-s="active">${esc(t("approve"))}</button><button class="pill bad" data-act="quick" data-code="${esc(u.code)}" data-s="disabled">${esc(t("reject"))}</button></div>`).join("")}</section>` : ""}
-  <section class="card"><div class="sech"><h3>${esc(t("usersT"))}</h3><button class="pill" data-act="addusersheet">${ic("user")}${esc(t("addUser"))}</button></div>${U ? (rest.length ? rest.map(urow).join("") : `<div class="empty">${esc(t("noUsers"))}</div>`) : `<div class="empty">${esc(t("loading"))}</div>`}</section>
+  <section class="card"><div class="sech"><h3>${esc(t("usersT"))}</h3><button class="pill" data-act="addusersheet">${ic("user")}${esc(t("addUser"))}</button></div>${U ? (rest.length ? rest.map(urow).join("") : `<div class="empty">${esc(t("noUsers"))}</div>`) : ldg("loading")}</section>
   <section class="card"><div class="sech"><h3>${esc(t("areasT"))}</h3><button class="pill" data-act="newarea">${ic("waves")}${esc(t("addArea"))}</button></div>${S.areas.map(a => `<button class="urow" data-act="editarea" data-id="${esc(a.id)}"><span class="qi sm">${ic("waves")}</span><div><b>${esc(L(a.name))}</b><small>${visItems(a).length} · ${a.builtin ? esc(t("locked")) : (a.active === false ? esc(t("off")) : esc(t("on")))}</small></div>${ic("chevron-right")}</button>`).join("")}</section>
   ${S.ed ? areaEditorHTML() : ""}`;
 }
