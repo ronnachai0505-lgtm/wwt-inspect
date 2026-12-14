@@ -216,7 +216,9 @@ let sysFlight = null;   // คำขอ "วันล่าสุด" ที่�
 const sysLatest = () => sysFlight || (sysFlight = B.wwtDay("", SYS_N).finally(() => { sysFlight = null; }));
 async function sysPrefetch() { if (!S.user || SYS_TABS.includes(S.tab)) return; const u = S.user.code; try { const r = await sysLatest(); if (!S.user || S.user.code !== u) return; sysPut(r); if (S.sys.date == null && (!S.sys.data || S.sys.stale)) { S.sys.data = sysSlice(r.date).view; S.sys.stale = false; } sysKeep(r); } catch (e) {} }
 // วาดใหม่ แต่ถ้าผู้ใช้กำลังเปิดตัวเลือกวันที่อยู่ ให้รอจนปิดก่อน (กันตัวเลือกบน iPhone หลุด)
-function sysRender() { if (S.W || !SYS_TABS.includes(S.tab)) return; const a = document.activeElement; if (a && a.id === "sdp") { a.addEventListener("blur", sysRender, { once: true }); clearTimeout(sdpWait); sdpWait = setTimeout(() => { if (document.activeElement === a) { a.blur(); } }, 8000); return; } clearTimeout(sdpWait); render(); }
+// คอมพิวเตอร์ไม่บังคับปิดตามเวลา (กันปฏิทินปิดเองขณะกำลังเลือก) และวาดหลัง blur เล็กน้อย จะได้ไม่กลืนคลิกปุ่ม ‹ ›
+function sysRender() { if (S.W || !SYS_TABS.includes(S.tab)) return; const a = document.activeElement; if (a && a.id === "sdp") { a.addEventListener("blur", sysLater, { once: true }); clearTimeout(sdpWait); if (!matchMedia("(pointer: fine)").matches) sdpWait = setTimeout(() => { if (document.activeElement === a) { a.blur(); } }, 8000); return; } clearTimeout(sdpWait); render(); }
+const sysLater = () => setTimeout(sysRender, 250);
 let sdpWait = null;
 let sysSeq = 0;   // คำตอบที่มาช้ากว่าการเลือกครั้งใหม่จะไม่ทับหน้าจอ
 async function loadSys(tab, force) {
@@ -230,7 +232,8 @@ async function loadSys(tab, force) {
     sysFromCache();   // โชว์ค่าที่จำไว้ทันที แล้วโหลดใหม่ตามหลัง
     seq = ++sysSeq; want = Y.date; hit = sysSlice(want || sysLast());
     if (hit) Y.data = hit.view;
-    if (!force && hit && hit.full && Date.now() - hit.at < 30000) { Y.busy = Y.stale = Y.slow = false; Y.err = ""; sysRender(); return; }
+    // วันย้อนหลังแทบไม่เปลี่ยน ใช้ของที่โหลดแล้วได้ 5 นาที (วันล่าสุด 30 วินาที)
+    if (!force && hit && hit.full && Date.now() - hit.at < (want && want !== sysLast() ? 3e5 : 3e4)) { Y.busy = Y.stale = Y.slow = false; Y.err = ""; sysRender(); return; }
     Y.busy = !hit; Y.stale = !!hit;
   }
   Y.slow = false; Y.err = ""; sysRender();
@@ -757,7 +760,10 @@ async function sendAll() {
 let tx = null;
 const doAuth = async fn => { S.busy = true; S.err = ""; render(); try { await fn(); } catch (e) { S.err = errMsg(e.code); } S.busy = false; render(); };
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-act]"); if (!el || el.matches("input,select,textarea")) return;
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  // คอมพิวเตอร์: ช่องวันที่โปร่งใส คลิกตรงกลางเฉยๆ ปฏิทินไม่เปิดเอง ต้องสั่ง showPicker (ต้องอยู่ก่อนตัวกรอง input)
+  if (el.id === "sdp" || el.id === "dt") { if (matchMedia("(pointer: fine)").matches) { try { el.showPicker(); if (el.id === "sdp") sdpByPicker = true; } catch (x) {} } return; }
+  if (el.matches("input,select,textarea")) return;
   const a = el.dataset.act, v = el.dataset.v, W = S.W;
   switch (a) {
     case "sheet": S.sheet = v; S.err = ""; S.note = ""; S.f.myemail = null; S.pw = ""; S.pwErr = S.pwOk = ""; S.f.cur = S.f.nw = S.f.nw2 = ""; if (v === "profile") B.pushOn().then(o => { if (S.pOn !== o) { S.pOn = o; if (S.sheet === "profile") render(); } }); break;
@@ -814,7 +820,6 @@ document.addEventListener("click", async e => {
     case "finish": closeCam(); S.W = null; S.tab = "check"; break;
     // ข้อมูลระบบ
     case "sysday": { const Y = S.sys, base = Y.date || (Y.data && Y.data.date); if (!base || el.disabled) return; sysGo(shiftDate(base, +v)); return; }
-    case "syspick": if (matchMedia("(pointer: fine)").matches) { try { el.showPicker(); } catch (x) {} } return;   // คอมพิวเตอร์: คลิกตรงไหนก็เปิดปฏิทิน
     case "sysreload": loadSys(S.tab, true); return;
     case "ehsopen": if (!isAdmin()) return; clearTimeout(S.ehs && S.ehs.timer); S.ehs = {}; S.sheet = "ehs"; ehsLoad(true); return;
     case "ehspair": { const E = S.ehs; try { await B.ehsPairOk(v); E.err = ""; } catch (x) { E.err = ehsErr(x.code); } E.sig = ""; ehsLoad(false); return; }
@@ -857,11 +862,12 @@ async function saveArea() {
   try { await B.areaSave(e); S.ed = null; S.err = ""; await loadAreas(); } catch (x) { S.err = errMsg(x.code); }
   render();
 }
-let sdpT = null;
+let sdpT = null, sdpByPicker = false;
+document.addEventListener("keydown", e => { if (e.target.id === "sdp") sdpByPicker = false; });   // พิมพ์วันที่เองด้วยแป้น: ต้องรอให้พิมพ์จบ
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
-  if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, 300); }
+  if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, sdpByPicker ? 0 : 300); sdpByPicker = false; }
   if (a === "sysdate") { if (el.value && el.value >= "2026-01-01" && el.value <= bkkToday()) { S.sys.inDate = el.value; loadSys("sysin", true); } }
   if (a === "fbad") { S.F.bad = el.checked; S.F.page = 1; render(); }
   if (a === "edphoto") { const it = S.ed.items[+el.dataset.i]; it.p = el.checked ? "P" + (+el.dataset.i + 1) : null; render(); }
