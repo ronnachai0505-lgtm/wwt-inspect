@@ -3,7 +3,7 @@ const C = window.APP_CONFIG, B = window.Backend;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-const S = { lang: ls.get("lang") || "th", theme: ls.get("theme") || "auto", user: null, authView: "login", f: {}, err: "", busy: false, tab: "check", areas: [], areaId: "WWT", reports: null, loadErr: false, loadedAt: 0, gps: null, stream: null, W: null,
+const S = { lang: ls.get("lang") || "th", theme: ls.get("theme") || "auto", user: null, authView: "login", f: {}, err: "", busy: false, tab: "check", areas: [], areaId: "WWT", reports: null, loadErr: false, loadedAt: 0, stream: null, W: null,
   F: { text: "", date: "", code: "all", bad: false, page: 1 }, lb: null, sheet: null, pending: 0, adm: { users: null, err: "" }, ed: null, us: null, ln: { data: null, err: "", quiz: null, res: null, ans: {}, adm: null } };
 const tt = () => T[S.lang], t = k => tt()[k] || T.th[k] || k;
 const LOCALE = { th: "th-TH", my: "my-MM", zh: "zh-CN" };
@@ -41,15 +41,9 @@ function shiftNow() {
   return { start: s.getTime(), end: s.getTime() + 12 * 3600e3, id: (h >= 7 && h < 19) ? "morning" : "night" };
 }
 
-// ---------- GPS / เครือข่าย ----------
-let wid = null;
-function startGPS() {
-  if (!navigator.geolocation || wid != null) return;
-  try { wid = navigator.geolocation.watchPosition(p => { S.gps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), ts: Date.now() }; paintChips(); }, () => { S.gps = null; paintChips(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); } catch (e) { wid = -1; }
-}
+// ---------- เครือข่าย ----------
 function chipsHTML() {
-  const g = S.gps, gc = g ? (g.acc <= C.GPS_MAX_ACCURACY_M ? "ok" : "warn") : "warn", gt = g ? `±${g.acc} m` : (wid == null || wid === -1 ? t("gpsNo") : t("gpsWait"));
-  return `<span class="chip ${gc}">${ic("map-pin")}${esc(gt)}</span>` + (navigator.onLine ? `<span class="chip ok">${t("online")}</span>` : `<span class="chip bad">${ic("wifi-off")}${t("offline")}</span>`) + (S.pending ? `<span class="chip warn">${t("pending")} ${S.pending}</span>` : "");
+  return (navigator.onLine ? `<span class="chip ok">${t("online")}</span>` : `<span class="chip bad">${ic("wifi-off")}${t("offline")}</span>`) + (S.pending ? `<span class="chip warn">${t("pending")} ${S.pending}</span>` : "");
 }
 function paintChips() { const r = document.getElementById("app"); if (r) r.__dirty = true; document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
 
@@ -611,7 +605,7 @@ function lightboxHTML() {
   const Ls = lbList(), i = Math.max(0, Ls.findIndex(x => x.r.id === S.lb.id && x.it.p === S.lb.p)); if (!Ls.length) return ""; S.lb.i = i;
   const { r, it } = Ls[i], bad = isBadV(it, r.a[it.k]);
   return `<div class="lb" data-act="lbclose"><div class="lbc" data-stop><button class="x" data-act="lbclose">${ic("x")}</button><div class="lbimg"><img id="lbimg" alt=""><div class="spin" id="lbspin"></div></div>
-    <div class="lbm"><span class="badge ${bad ? "bad" : "ok"}">${esc(optLabel(it, r.a[it.k]))}</span><b>${esc(L(it.t))}</b><div>${fmtDT(r.ts)} · ${esc(r.emp)}</div>${r.dist != null ? `<small>${ic("map-pin", "s")}${esc(t("dist"))} ${r.dist} m</small>` : ""}${r.flags && r.flags.length ? `<small class="fl">${esc(r.flags.join(" · "))}</small>` : ""}</div>
+    <div class="lbm"><span class="badge ${bad ? "bad" : "ok"}">${esc(optLabel(it, r.a[it.k]))}</span><b>${esc(L(it.t))}</b><div>${fmtDT(r.ts)} · ${esc(r.emp)}</div>${r.flags && r.flags.length ? `<small class="fl">${esc(r.flags.join(" · "))}</small>` : ""}</div>
     <div class="lbn"><button data-act="lbprev" ${i === 0 ? "disabled" : ""}>${ic("chevron-left")}</button><span>${i + 1} / ${Ls.length}</span><button data-act="lbnext" ${i === Ls.length - 1 ? "disabled" : ""}>${ic("chevron-right")}</button></div></div></div>`;
 }
 async function hydrateLightbox() {
@@ -634,12 +628,11 @@ function adminHTML() {
   ${S.ed ? areaEditorHTML() : ""}`;
 }
 function areaEditorHTML() {
-  const e = S.ed, locked = e.builtin, ref = e.ref && e.ref.lat != null;
+  const e = S.ed, locked = e.builtin;
   const names = [["th", "nm"], ["my", "nmMy"], ["zh", "nmZh"]];
   return `<div class="sheet-bg"><div class="sheet tall" data-stop><h3>${esc(e.isNew ? t("addArea") : t("editArea"))}</h3>
   ${locked ? `<p class="hint">${ic("circle-alert", "s")}${esc(t("locked"))}</p>` : names.map(([l, k]) => `<label class="lbl">${esc(t(k))}</label><input class="inp" data-bind="ed.name.${l}" value="${esc(e.name[l] || "")}">`).join("")}
   <label class="lbl">${esc(t("targetPer"))}</label><input class="inp" type="number" min="1" max="12" data-bind="ed.target" value="${esc(e.target || 2)}">
-  <div class="refrow"><span>${ic("map-pin", "s")} ${ref ? `${esc(t("refSet"))}: ${e.ref.lat}, ${e.ref.lng}` : esc(t("refNone"))}</span><button class="pill" data-act="edref">${esc(t("useGps"))}</button></div>
   <h3 style="margin-top:14px">${esc(t("itemsT"))}</h3>
   ${e.items.map((it, i) => `<div class="itm ${it.hidden ? "off" : ""}"><div class="ith">${ic(it.ic || "circle-check")}<b>${esc(L(it.t) || "…")}</b>${locked ? "" : `<button class="pill" data-act="edhide" data-i="${i}">${esc(it.hidden ? t("showItem") : t("hideItem"))}</button>`}</div>
     ${locked || it.k.charAt(0) !== "I" ? `` : `${names.map(([l, k]) => `<input class="inp sm" placeholder="${esc(t("itemName"))} (${l})" data-bind="ed.items.${i}.t.${l}" value="${esc(it.t[l] || "")}">`).join("")}<label class="toggle sm"><input type="checkbox" data-act="edphoto" data-i="${i}" ${it.p ? "checked" : ""} ${it.fixedPhoto ? "disabled" : ""}><span class="sw"></span>${esc(t("needPhoto"))}</label>`}</div>`).join("")}
@@ -653,7 +646,7 @@ const clean = o => JSON.parse(JSON.stringify(o));
 // ---------- ตรวจ (wizard) ----------
 function startWizard() {
   const a = curArea(); S.W = { area: a, items: visItems(a), i: 0, ans: {}, photos: {}, thumbs: {}, meta: {}, note: "", phase: "step", id: window.uid(), startedAt: Date.now(), busy: false, camErr: false, confirmLeave: false };
-  startGPS(); render(); if (S.W.items.some(i => i.p)) openCam();
+  render(); if (S.W.items.some(i => i.p)) openCam();
 }
 const camGet = v => navigator.mediaDevices.getUserMedia({ video: { ...v, width: { ideal: 1920 } }, audio: false });
 const camCapsOf = s => { const tr = s && s.getVideoTracks()[0]; return tr && tr.getCapabilities ? tr.getCapabilities() : {}; };
@@ -742,16 +735,16 @@ function afterWizard() { attachCam(); const n = $("note"); if (n) n.oninput = ()
 function stampAndStore(src, sw, sh, source, via) {
   const W = S.W, st = W.items[W.i], w = Math.min(C.PHOTO.maxWidth, sw), h = Math.round(sh * w / sw), cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   const x = cv.getContext("2d", { willReadFrequently: !!(S.night && !via) }); x.drawImage(src, 0, 0, w, h); if (S.night && !via) { try { gainPixels(x, w, h); } catch (e) {} }
-  const now = new Date(), g = S.gps, fs = Math.max(16, Math.round(w / 38)), lines = [`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}  ${st.k}/${st.p}`, `${W.area.id} · ${S.user.code} ${S.user.name}`, g ? `${g.lat}, ${g.lng} ±${g.acc}m` : "GPS: –"];
+  const now = new Date(), fs = Math.max(16, Math.round(w / 38)), lines = [`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}  ${st.k}/${st.p}`, `${W.area.id} · ${S.user.code} ${S.user.name}`];
   x.font = `bold ${fs}px sans-serif`; x.textBaseline = "top"; const bh = lines.length * (fs + 6) + 12; x.fillStyle = "rgba(0,0,0,.62)"; x.fillRect(0, h - bh, w, bh); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, 12, h - bh + 7 + i * (fs + 6)));
   W.photos[st.p] = cv.toDataURL("image/jpeg", C.PHOTO.quality);
   const tw = 320, tc = document.createElement("canvas"); tc.width = tw; tc.height = Math.round(h * tw / w); tc.getContext("2d").drawImage(cv, 0, 0, tc.width, tc.height); W.thumbs[st.p] = tc.toDataURL("image/jpeg", 0.6);
-  W.meta[st.p] = { t: now.toISOString(), lat: g && g.lat, lng: g && g.lng, acc: g && g.acc, src: source, via: via || "app", night: !!(S.night && !via), torch: !!S.torch, cam: via ? "native" : S.camInfo };
+  W.meta[st.p] = { t: now.toISOString(), src: source, via: via || "app", night: !!(S.night && !via), torch: !!S.torch, cam: via ? "native" : S.camInfo };
   render();
 }
 async function sendAll() {
   const W = S.W; W.busy = true; render();
-  const payload = { clientId: W.id, area: W.area.id, startedAt: new Date(W.startedAt).toISOString(), deviceTime: new Date().toISOString(), answers: W.ans, photos: W.photos, thumbs: W.thumbs, photoMeta: W.meta, note: (W.note || "").trim(), gps: S.gps, ua: navigator.userAgent };
+  const payload = { clientId: W.id, area: W.area.id, startedAt: new Date(W.startedAt).toISOString(), deviceTime: new Date().toISOString(), answers: W.ans, photos: W.photos, thumbs: W.thumbs, photoMeta: W.meta, note: (W.note || "").trim(), ua: navigator.userAgent };
   let res; try { res = await B.submit(payload); } catch (e) { W.busy = false; W.err = errMsg(e.code); render(); return; }
   closeCam(); W.busy = false; W.phase = "done"; W.queued = !!res.queued; W.err = res.authIssue ? t("eAuth") : ""; S.loadedAt = 0; render(); load(true);
 }
@@ -846,7 +839,6 @@ document.addEventListener("click", async e => {
     case "editarea": { const ar = areaById(el.dataset.id); S.ed = { ...clean(ar), isNew: false }; S.err = ""; break; }
     case "eddditem": S.ed.items.push(newItem(S.ed)); break;
     case "edhide": S.ed.items[+el.dataset.i].hidden = !S.ed.items[+el.dataset.i].hidden; break;
-    case "edref": if (S.gps) S.ed.ref = { lat: S.gps.lat, lng: S.gps.lng, radiusM: (S.ed.ref && S.ed.ref.radiusM) || 150 }; else { startGPS(); S.err = t("gpsNo"); } break;
     case "edcancel": S.ed = null; S.err = ""; break;
     case "edsave": await saveArea(); return;
   }
@@ -911,7 +903,7 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
 }
 
 (async () => {
-  applyTheme(); await B.init(); startGPS(); if (!(B.cached && B.cached())) render();
+  applyTheme(); await B.init(); if (!(B.cached && B.cached())) render();
   const cu = B.cached && B.cached();
   if (cu) {   // ล็อกอินค้างไว้: แสดงหน้าเดิมทันที แล้วตรวจกับเซิร์ฟเวอร์เบื้องหลัง
     S.user = cu; const st = ls.get("tab"); S.tab = ["home", "check", "photos", "dash", "learn", "sys", "systr", "syschem"].includes(st) || (st === "admin" && isAdmin()) ? st : "home";
