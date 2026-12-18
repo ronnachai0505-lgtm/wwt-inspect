@@ -506,7 +506,7 @@ const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</labe
 const langLbl = l => l.id === "th" ? l.name : `<span class="lngw lngw-${l.id}" role="img" aria-label="${l.name}"></span>`;
 function authHTML() {
   const sv = S.authView, demo = B.mode === "demo";
-  const head = `<div class="authtop"><div class="seg3">${LANGS.map(l => `<button class="${S.lang === l.id ? "on" : ""}" data-act="setlang" data-v="${l.id}">${langLbl(l)}</button>`).join("")}</div></div>`;
+  const head = `<div class="authtop"><button class="authbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="authbtn" data-act="themetog" aria-label="${esc(t("themeT"))}">${ic(themeNow() === "dark" ? "moon" : "sun")}</button></div>`;
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
   return `${head}<div class="auth"><h1><span class="tt">${esc(t("app"))}</span><svg class="uw" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5q12.5 -8 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0" fill="none" stroke="#5B9BE8" stroke-width="2.4" stroke-linecap="round"/></svg></h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
@@ -772,6 +772,7 @@ document.addEventListener("click", async e => {
       break; }
     case "sheetclose": if (el.classList.contains("sheet-bg") && e.target.closest("[data-stop]")) return; S.sheet = null; S.us = null; break;
     case "setlang": S.lang = v; ls.set("lang", v); S.sheet = null; break;
+    case "themetog": S.theme = themeNow() === "dark" ? "light" : "dark"; ls.set("theme", S.theme); break;
     case "settheme": S.theme = v; ls.set("theme", v); break;
     case "authview": S.authView = v; S.err = ""; break;
     case "showpw": S.f.show = !S.f.show; break;

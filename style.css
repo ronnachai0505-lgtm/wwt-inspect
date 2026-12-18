@@ -92,7 +92,7 @@ h1{margin:2px 0;font-size:1.9rem;line-height:1.15}h2{margin:0}h2.vt{font-size:1.
 .tr{display:flex;gap:8px;align-items:center}
 .avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand);color:var(--brandInk);font-weight:700;flex:none}.avatar.big{width:56px;height:56px;font-size:1.3rem}
 .iconbtn{width:40px;padding:0;justify-content:center}
-.authtop{display:flex;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+.authtop{display:flex;justify-content:flex-end;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 0}.authbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--ink);box-shadow:var(--sh)}.authbtn .ic{width:22px;height:22px}.authbtn:active{filter:brightness(.93)}
 .seg3,.segc{display:flex;background:var(--surface2);border-radius:12px;padding:3px;gap:2px}.seg3 button,.segc button{flex:1;padding:8px 14px;border-radius:10px;font-size:.88rem;color:var(--ink)}.seg3 button.on,.segc button.on{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.18);font-weight:600}
 .auth{max-width:420px;margin:0 auto;padding:18px 18px 40px;display:grid;justify-items:center;text-align:center}.auth .card{width:100%;text-align:left}.auth h1{margin:10px 0 0}.sub2{color:var(--mute);margin:2px 0 8px}
 .logo.xl{width:76px;height:76px;border-radius:22px;background:var(--brand)}.logo.xl .ic{width:40px;height:40px}.logo{background:var(--brand)}
