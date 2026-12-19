@@ -500,7 +500,7 @@ function pwHTML() {
   const f = (k, l) => `<label class="lbl">${esc(t(l))}</label><input class="inp" type="password" data-bind="f.${k}" value="${esc(S.f[k] || "")}" autocomplete="${k === "cur" ? "current-password" : "new-password"}">`;
   return `<div class="lbl"><b>${esc(t(S.pw === "pw" ? "pwT" : "codeT"))}</b></div>${f("cur", "curPwd")}${f("nw", S.pw === "pw" ? "newPwd" : "newCode")}${f("nw2", "pwd2")}<small class="hint">${esc(t(S.pw === "pw" ? "pwHint" : "codeHint"))}</small>${msg}<div class="rowin"><button class="ghost" data-act="pwopen" data-v="">${esc(t("cancel"))}</button><button class="cta sm" data-act="pwsave">${esc(t("save"))}</button></div>`;
 }
-const field = (path, label, type, ph) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="off" autocapitalize="off">`;
+const field = (path, label, type, ph, ac) => `<label class="lbl">${esc(label)}</label><input class="inp" type="${type}" data-bind="${path}" ${ac ? `name="${ac}"` : ""} placeholder="${esc(ph || "")}" value="${esc(getPath(S, path) || "")}" autocomplete="${ac || "off"}" autocapitalize="off">`;
 
 // ---------- ล็อกอิน / สมัคร ----------
 const langLbl = l => l.id === "th" ? l.name : `<span class="lngw lngw-${l.id}" role="img" aria-label="${l.name}"></span>`;
@@ -510,11 +510,11 @@ function authHTML() {
   if (sv === "pending") return `${head}<div class="auth"><div class="okc warn">${ic("clock")}</div><h2>${esc(t("pendTitle"))}</h2><p class="sub2">${esc(S.f.adminDone ? t("signedAdmin") : t("pendMsg"))}</p><button class="cta" data-act="authview" data-v="login">${esc(t("login"))}</button></div>`;
   const su = sv === "signup";
   return `${head}<div class="auth"><h1><span class="tt">${esc(t("app"))}</span><svg class="uw" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5q12.5 -8 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0" fill="none" stroke="#5B9BE8" stroke-width="2.4" stroke-linecap="round"/></svg></h1><p class="sub2">${esc(su ? t("signup") : t("login"))}</p>
-  <div class="card">${field("f.code", t("code"), "text", t("codePh"))}${su ? field("f.name", t("fullName"), "text") : ""}
-  <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
+  <form class="card" action="#" autocomplete="on" novalidate>${field("f.code", t("code"), "text", t("codePh"), "username")}${su ? field("f.name", t("fullName"), "text", "", "name") : ""}
+  <label class="lbl">${esc(t("pwd"))}</label><div class="pw"><input class="inp" type="${S.f.show ? "text" : "password"}" data-bind="f.pwd" value="${esc(S.f.pwd || "")}" name="password" autocomplete="${su ? "new-password" : "current-password"}"><button type="button" data-act="showpw">${esc(t("showPwd"))}</button></div>
   ${su ? `<label class="lbl">${esc(t("pwd2"))}</label><input class="inp" type="password" data-bind="f.pwd2" value="${esc(S.f.pwd2 || "")}" autocomplete="new-password">${field("f.adminCode", t("adminCode"), "password")}` : ""}
   ${S.err ? `<p class="errTxt">${esc(S.err)}</p>` : ""}
-  <button class="cta" data-act="${su ? "dosignup" : "dologin"}" ${S.busy ? "disabled" : ""}>${esc(S.busy ? t("wait") : su ? t("signup") : t("login"))}</button></div>
+  <button type="submit" class="cta" data-act="${su ? "dosignup" : "dologin"}" ${S.busy ? "disabled" : ""}>${esc(S.busy ? t("wait") : su ? t("signup") : t("login"))}</button></form>
   <button class="link" data-act="authview" data-v="${su ? "login" : "signup"}">${esc(su ? t("haveAcc") : t("noAcc"))}</button>
   ${demo ? `<div class="demo">${esc(t("demo"))}<br><b>${esc(t("demoAcc"))}</b>: ${B.hints.map(h => `<span class="mono">${esc(h[0])} / ${esc(h[1])}</span>`).join(" · ")}<br><small>${esc(t("adminCode"))}: <span class="mono">${esc(B.adminCode)}</span></small></div>` : ""}</div>`;
 }
@@ -872,7 +872,8 @@ document.addEventListener("input", e => {
   if (el.dataset && el.dataset.bind) { let v = el.value; if (el.dataset.bind === "ed.target") v = +v; setPath(S, el.dataset.bind, v); return; }
   if (el.dataset && el.dataset.act === "ftext") { S.F.text = el.value; S.F.page = 1; clearTimeout(ft); ft = setTimeout(() => { render(); const i = $("q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && !S.user && e.target.dataset && e.target.dataset.bind) { const b = document.querySelector('[data-act=dologin],[data-act=dosignup]'); if (b) b.click(); } if (!S.lb) return; if (e.key === "Escape") { S.lb = null; render(); } if (e.key === "ArrowRight") lbMove(1); if (e.key === "ArrowLeft") lbMove(-1); });
+document.addEventListener("submit", e => e.preventDefault());
+document.addEventListener("keydown", e => { if (e.key === "Enter" && !S.user && e.target.dataset && e.target.dataset.bind) { const b = document.querySelector('[data-act=dologin],[data-act=dosignup]'); if (b) { e.preventDefault(); b.click(); } } if (!S.lb) return; if (e.key === "Escape") { S.lb = null; render(); } if (e.key === "ArrowRight") lbMove(1); if (e.key === "ArrowLeft") lbMove(-1); });
 document.addEventListener("touchstart", e => { if (S.lb) tx = e.touches[0].clientX; }, { passive: true });
 document.addEventListener("touchend", e => { if (S.lb && tx != null) { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) lbMove(dx < 0 ? 1 : -1); } tx = null; }, { passive: true });
 /* เดสก์ท็อป: ลากด้วยเมาส์เลื่อนแถบแนวนอน (รูป/ชิป/แท็บ) เหมือนปัดบนมือถือ */

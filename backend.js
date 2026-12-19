@@ -24,7 +24,7 @@ const mergeWwt = ov => { const a = WWT(); if (ov) { if (ov.ref) a.ref = ov.ref; 
 // ---------- Api (Apps Script) ----------
 const cache = new Map();
 const tok = () => ls.get("tok");
-// หมดอายุตามบัตร: เซิร์ฟเวอร์ตั้งให้หมดทุก 07:00 (UTC+7) — อ่านเวลาจากบัตรเอง
+// หมดอายุตามบัตร: เซิร์ฟเวอร์ตั้งให้หมดทุก 06:00 (UTC+7) — อ่านเวลาจากบัตรเอง
 const tokExp = () => { try { const t = tok(); return t ? Number(atob(t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")).split("|")[1]) : 0; } catch (e) { return 0; } };
 const expired = () => !!tok() && tokExp() < Date.now();
 const dropLocal = () => { ls.del("tok"); ls.del("usr"); ls.del("lat"); };
