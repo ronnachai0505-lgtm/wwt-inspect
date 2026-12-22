@@ -48,7 +48,7 @@ function chipsHTML() {
 function paintChips() { const r = document.getElementById("app"); if (r) r.__dirty = true; document.querySelectorAll(".chips").forEach(e => e.innerHTML = chipsHTML()); }
 
 // ---------- โหลดข้อมูล ----------
-const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied" }[c]) : t("eServer"));
+const errMsg = c => ({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied", ttype: "eTType", tbig: "eTBig", tstate: "eTState" }[c] ? t({ bad: "eBad", pending: "ePend", disabled: "eOff", locked: "eLock", short: "eShort", exists: "eExists", fill: "eFill", auth: "eAuth", net: "eNet", nopush: "eNoPush", pdenied: "ePDenied", ttype: "eTType", tbig: "eTBig", tstate: "eTState" }[c]) : t("eServer"));
 async function loadAreas() {
   try { S.areas = (await B.areas()).map(x => x.id === "WWT" ? { ...clean(window.WWT_AREA), ref: x.ref || window.WWT_AREA.ref, target: x.target || 2 } : x); ls.set("areasCache", JSON.stringify(S.areas)); } catch (e) { if (e.code === "auth") return forceLogout(); try { S.areas = JSON.parse(ls.get("areasCache") || "[]"); } catch (x) { S.areas = []; } }
   if (!S.areas.length) S.areas = [window.WWT_AREA];
@@ -61,7 +61,7 @@ async function load(force) {
 }
 function dailyCheck() { if (S.user && !S.W && B.expired && B.expired()) { B.dropLocal(); forceLogout(); } }
 setInterval(dailyCheck, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) dailyCheck(); });
-function forceLogout() { S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
+function forceLogout() { cmdReset(); S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; S.user = null; S.reports = null; S.W = null; S.authView = "login"; S.err = t("eAuth"); closeCam(); render(); }
 // รายงานที่จำไว้: การ์ดภารกิจ/สรุปขึ้นทันที ระหว่างดึงของจริง (repStale = ยังไม่ยืนยันกับเซิร์ฟเวอร์)
 function repsFromCache() { let c = null; try { c = JSON.parse(ls.get("repsCache") || "null"); } catch (e) {} S.reports = Array.isArray(c) ? c : null; S.repStale = true; }
 // เข้าแอปทันทีด้วยพื้นที่ที่จำไว้ในเครื่อง แล้วโหลดของจริง (พื้นที่ + รายงาน) พร้อมกันเบื้องหลัง
@@ -114,6 +114,7 @@ const MODS = [
   { id: "inspect", tab: "check", icon: "clipboard-check", l: "modInspect", d: "modInspectD", on: tb => INSPECT_TABS.includes(tb) },
   { id: "sys", tab: "sys", icon: "gauge", l: "modSys", d: "modSysD", on: tb => SYS_TABS.includes(tb) },
   { id: "learn", tab: "learn", icon: "graduation-cap", l: "modLearn", d: "modLearnD", on: tb => tb === "learn" },
+  { id: "cmd", tab: "cmd", icon: "send", l: "modCmd", d: "modCmdD", on: tb => tb === "cmd", admin: true },
   { id: "admin", tab: "admin", icon: "settings", l: "modAdmin", d: "modAdminD", on: tb => tb === "admin", admin: true }
 ];
 const mods = () => MODS.filter(m => !m.admin || isAdmin());
@@ -342,9 +343,64 @@ function sysInHTML() {
   <section class="card">${txt("AB", t("sNoteLog"))}${txt("cW", t("sNoteChem"))}
   ${Y.ok ? `<div class="okbox">${ic("circle-check")}<span>${esc(Y.ok)}</span></div>` : ""}
   ${Y.warn && Y.warn.length ? `<div class="warnbox"><b>${esc(t("sWarnT"))}</b><ul>${Y.warn.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-  <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>
-  <section class="card"><h3>${esc(t("ehsT"))}</h3>${isAdmin() ? ehsTrackHTML(ehsMini.st) : ""}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
+  <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>`;
 }
+// ---------- สั่งงาน (แอดมิน): EHS / HLY / OA — HLY/OA เป็นคิวรอ Claude มาอ่านและทำ ไม่มีตัวทำงานอัตโนมัติ ----------
+S.cmd = { sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
+const CMD_SECS = [["ehs", "EHS"], ["HLY", "HLY"], ["OA", "OA"]];
+const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "รอข้อมูลจากผู้ใช้": "wait", "บันทึกร่างแล้ว": "draft", "ส่งแล้ว": "sent", "ไม่สำเร็จ": "fail", "ยกเลิก": "cancel" };
+const cmdDraft = k => S.cmd.d[k] || (S.cmd.d[k] = { text: "", files: [], gen: 0, cid: "" });
+const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
+async function cmdLoad() {
+  const C0 = S.cmd, sec = C0.sec; if (sec === "ehs" || !isAdmin()) return;
+  try { const tasks = await B.taskList(sec); if (S.cmd !== C0) return; C0.list[sec] = tasks; if (C0.loadErr) C0.loadErr = false; }
+  catch (x) { if (x.code === "auth") return forceLogout(); C0.loadErr = true; }
+  if (S.tab === "cmd" && !S.W && !S.sheet) render();
+}
+function cmdEnter() {
+  S.cmd.err = S.cmd.ok = ""; clearInterval(S.cmd.timer);
+  S.cmd.timer = setInterval(() => { if (S.tab !== "cmd" || !S.user) return clearInterval(S.cmd.timer); if (!document.hidden) cmdLoad(); }, 30000);
+  cmdLoad();
+}
+const cmdBox = (k, label, ph) => { const d = cmdDraft(k); return `<textarea class="inp cmdta g${d.gen}" rows="3" data-bind="cmd.d.${esc(k)}.text" maxlength="2000" placeholder="${esc(ph)}" aria-label="${esc(label)}">${esc(d.text)}</textarea>
+  <label class="ghost wide cmdpick">${ic("paperclip")}<span>${esc(t("cmdAttach"))}</span><input type="file" class="g${d.gen}" multiple accept="image/*,.pdf,.xlsx,.xls,.docx,.doc" data-act="cmdfile" data-k="${esc(k)}"></label>
+  ${d.files.length ? `<div class="cmdfiles">${d.files.map((f, i) => `<button class="fchip on" data-act="cmdunfile" data-k="${esc(k)}" data-i="${i}">${esc(f.name)} ${ic("x", "s")}</button>`).join("")}</div>` : ""}`; };
+function cmdTaskHTML(x) {
+  const st = CMD_ST[String(x.status).trim()], open = st === "new" || st === "wait" || st === "draft" || st === "fail";
+  return `<section class="card cmdtask"><div class="cmdhead"><span class="cmdst ${st || ""}">${esc(st ? t("cmdS_" + st) : x.status)}</span><small>${esc(x.at)}</small></div>
+    <p class="cmdtext">${esc(x.text)}</p>${x.files.length ? `<small class="hint">${ic("paperclip", "s")} ${x.files.map(esc).join(", ")}</small>` : ""}
+    ${x.doc || x.note ? `<div class="okbox"><div>${x.doc ? `<b>${esc(t("cmdDoc"))}: ${esc(x.doc)}</b>` : ""}${x.note ? `<p class="cmdtext">${esc(x.note)}</p>` : ""}</div></div>` : ""}
+    ${open ? `<details class="ehsf"><summary><b>${esc(t("cmdMore"))}</b></summary>${cmdBox(x.id, t("cmdMore"), t("cmdMorePh"))}<div class="rowin"><button class="cta sm" data-act="cmdreply" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdSendMore"))}</button>${st === "new" || st === "wait" ? `<button class="ghost" data-act="cmdcancel" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdCancel"))}</button>` : ""}</div></details>` : ""}</section>`;
+}
+function cmdHTML() {
+  const C0 = S.cmd, sec = C0.sec;
+  const nav = `<div class="segc subnav">${CMD_SECS.map(([k, l]) => `<button class="${sec === k ? "on" : ""}" data-act="cmdsec" data-v="${k}">${l}</button>`).join("")}</div>`;
+  if (sec === "ehs") return `${nav}<section class="card"><h3>${esc(t("ehsT"))}</h3>${ehsTrackHTML(ehsMini.st)}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
+  const list = C0.list[sec];
+  return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
+    ${cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
+    ${C0.err ? `<p class="errTxt">${esc(C0.err)}</p>` : ""}${C0.ok ? `<p class="okTxt">${esc(C0.ok)}</p>` : ""}
+    <button class="cta" data-act="cmdsend" ${C0.busy ? "disabled" : ""}>${esc(C0.busy ? t("wait") : t("cmdSend"))}</button>
+    <p class="hint">${esc(t("cmdQueueNote"))}</p></section>
+    <div class="cmdhead"><h3>${esc(t("cmdHistory"))}</h3><button class="iconbtn" data-act="cmdrefresh" aria-label="${esc(t("cmdRefresh"))}">${ic("refresh-cw")}</button></div>
+    ${C0.loadErr ? `<p class="errTxt">${esc(t("eNet"))}</p>` : ""}${!list ? (C0.loadErr ? "" : `<p class="hint">${esc(t("sLoading"))}</p>`) : list.length ? list.map(cmdTaskHTML).join("") : `<p class="hint">${esc(t("cmdEmpty"))}</p>`}`;
+}
+const CMD_EXT = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword" };
+const cmdImage = f => new Promise((ok, no) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { const k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok({ name: f.name.replace(/\.\w+$/, "") + ".jpg", data: c.toDataURL("image/jpeg", 0.85) }); }; im.onerror = () => { URL.revokeObjectURL(u); no(Object.assign(new Error("ttype"), { code: "ttype" })); }; im.src = u; });
+const cmdRead = f => new Promise((ok, no) => { if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) return cmdImage(f).then(ok, no); const mime = CMD_EXT[(f.name.split(".").pop() || "").toLowerCase()]; const bad = c => no(Object.assign(new Error(c), { code: c })); if (!mime) return bad("ttype"); if (f.size > 5.8e6) return bad("tbig"); const r = new FileReader(); r.onload = () => ok({ name: f.name, data: "data:" + mime + ";base64," + String(r.result).split(",")[1] }); r.onerror = () => bad("ttype"); r.readAsDataURL(f); });
+async function cmdPickFiles(el) {
+  const d = cmdDraft(el.dataset.k), C0 = S.cmd; C0.err = C0.ok = "";
+  try { for (const f of [...el.files]) { const x = await cmdRead(f); if (d.files.length >= 8 || d.files.reduce((n, y) => n + y.data.length, x.data.length) > 15e6) throw Object.assign(new Error("tbig"), { code: "tbig" }); d.files.push(x); } }
+  catch (x) { C0.err = errMsg(x.code); }
+  el.value = ""; render();
+}
+async function cmdRun(k, fn) {
+  const C0 = S.cmd; C0.busy = true; C0.err = C0.ok = ""; render();
+  try { await fn(); if (k) { const g = cmdDraft(k).gen + 1; C0.d[k] = { text: "", files: [], gen: g, cid: "" }; } C0.ok = t("cmdDone"); }
+  catch (x) { if (x.code === "auth") return forceLogout(); C0.err = errMsg(x.code); }
+  C0.busy = false; render(); cmdLoad();
+}
+
 // ---------- รายงานระบบโรงงาน (EHS): โหมดทดลองกรอก ----------
 const ehsAgo = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " " + t("ehsM") : Math.floor(m / 60) + " " + t("ehsH") + " " + (m % 60) + " " + t("ehsM"); };
 const ehsBusy = st => !!(st && st.job && (st.job.status === "pending" || st.job.status === "running"));
@@ -377,15 +433,15 @@ function ehsTrackHTML(st) {
 }
 async function ehsMiniGo() {
   ehsMini.timer = 0;
-  if (!isAdmin() || S.tab !== "sysin") { ehsMini.on = false; return; }
+  if (!isAdmin() || S.tab !== "cmd" || S.cmd.sec !== "ehs") { ehsMini.on = false; return; }
   if (document.hidden) { ehsMini.timer = setTimeout(ehsMiniGo, 5000); return; }
   try {
     const st = await B.ehsStatus(), sig = JSON.stringify([st.job && [st.job.status, st.job.exp, (st.job.results || []).length], st.sent, st.seen == null ? -1 : st.seen > 90 ? 1 : 0, st.cloudSeen == null ? -1 : Math.floor(st.cloudSeen / 60)]);
-    ehsMini.st = st; if (sig !== ehsMini.sig) { ehsMini.sig = sig; if (S.tab === "sysin" && !S.W && !S.sheet) render(); }
+    ehsMini.st = st; if (sig !== ehsMini.sig) { ehsMini.sig = sig; if (S.tab === "cmd" && !S.W && !S.sheet) render(); }
   } catch (x) { if (x && x.code === "auth") { ehsMini.on = false; return; } }
   ehsMini.timer = setTimeout(ehsMiniGo, ehsBusy(ehsMini.st) ? 6000 : 30000);
 }
-const ehsMiniKick = () => { if (!ehsMini.on && isAdmin() && S.tab === "sysin" && !S.W) { ehsMini.on = true; ehsMiniGo(); } };
+const ehsMiniKick = () => { if (!ehsMini.on && isAdmin() && S.tab === "cmd" && S.cmd.sec === "ehs" && !S.W) { ehsMini.on = true; ehsMiniGo(); } };
 async function ehsLoad(full) {
   const E = S.ehs; if (!E) return;
   clearTimeout(E.timer);
@@ -461,8 +517,9 @@ function paint() {
   const root = $("app"); document.body.classList.toggle("authpg", !S.user); document.body.classList.toggle("wiz", !!(S.user && S.W)); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "").replace(/ transform="scale\(0\.02\)"/g, "") : SCENE_LOGIN); } }
   if (!S.user) { root.__h = null; root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.__h = null; root.innerHTML = wizardHTML(); afterWizard(); return; }
+  if ((S.tab === "cmd" || S.tab === "admin") && !isAdmin()) S.tab = "home";
   ls.set("tab", S.tab);
-  const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : SYS_TABS.includes(S.tab) ? subnavHTML() + sysView() : adminHTML();
+  const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : S.tab === "cmd" ? cmdHTML() : SYS_TABS.includes(S.tab) ? subnavHTML() + sysView() : adminHTML();
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   const html = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>
   <main class="view">${view}</main>
@@ -779,8 +836,14 @@ document.addEventListener("click", async e => {
     case "dologin": { const { code, pwd } = S.f; if (!code || !pwd) { S.err = t("eFill"); break; } await doAuth(async () => { S.user = await B.login(code, pwd); S.f = {}; afterLogin(); }); return; }
     case "dosignup": { const f = S.f; if (!f.code || !f.name || !f.pwd) { S.err = t("eFill"); break; } if (f.pwd.length < 6) { S.err = t("eShort"); break; } if (f.pwd !== f.pwd2) { S.err = t("eMatch"); break; }
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
-    case "logout": S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
-    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
+    case "logout": cmdReset(); S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
+    case "cmdsec": S.cmd.sec = v; cmdEnter(); break;
+    case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
+    case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;
+    case "cmdsend": { const k = S.cmd.sec, d = cmdDraft(k); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
+    case "cmdreply": { const id = el.dataset.id, d = cmdDraft(id); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } cmdRun(id, () => B.taskUpdate({ id, text: d.text, files: d.files })); return; }
+    case "cmdcancel": { if (S.cmd.busy || !confirm(t("cmdCancelQ"))) return; cmdRun("", () => B.taskUpdate({ id: el.dataset.id, cancel: true })); return; }
+    case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "cmd") cmdEnter(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
     case "lquiz": { S.ln.res = null; S.ln.ans = {}; S.ln.err = ""; const qc = quizCache[v]; if (qc) { S.ln.quiz = { ...qc, questions: shuf(qc.questions.map(x => ({ ...x, opts: shuf(x.opts.slice()) }))) }; B.quizGet(v).then(q => { quizCache[v] = q; }).catch(() => {}); break; } S.ln.quiz = { id: v, loading: true }; render(); try { const q = await B.quizGet(v); quizCache[v] = q; S.ln.quiz = q; } catch (er) { S.ln.quiz = null; S.ln.err = errMsg(er.code); } break; }
     case "lans": S.ln.ans[el.dataset.n] = el.dataset.k; break;
@@ -859,6 +922,7 @@ let sdpT = null, sdpByPicker = false;
 document.addEventListener("keydown", e => { if (e.target.id === "sdp") sdpByPicker = false; });   // พิมพ์วันที่เองด้วยแป้น: ต้องรอให้พิมพ์จบ
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
+  if (a === "cmdfile") cmdPickFiles(el);
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
   if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, sdpByPicker ? 0 : 300); sdpByPicker = false; }
   if (a === "sysdate") { if (el.value && el.value >= "2026-01-01" && el.value <= bkkToday()) { S.sys.inDate = el.value; loadSys("sysin", true); } }
@@ -912,7 +976,7 @@ if ("serviceWorker" in navigator && B.mode !== "demo") {
     try { const ac = JSON.parse(ls.get("areasCache") || "null"); if (ac && ac.length) S.areas = ac; } catch (e) {}
     repsFromCache();
     render();
-    try { const u = await B.restore(); if (u) { S.user = u; const p = afterLogin(true); if (SYS_TABS.includes(S.tab)) loadSys(S.tab); await p; if (S.tab === "learn") loadLearn(); } else forceLogout(); }
+    try { const u = await B.restore(); if (u) { S.user = u; const p = afterLogin(true); if (SYS_TABS.includes(S.tab)) loadSys(S.tab); if (S.tab === "cmd") cmdEnter(); await p; if (S.tab === "learn") loadLearn(); } else forceLogout(); }
     catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์ช้า: ใช้ข้อมูลที่จำไว้ต่อ */ S.pending = await B.pending().catch(() => 0); render(); }
   } else { const u = await B.restore().catch(() => null); if (u) { S.user = u; await afterLogin(); } else render(); }
   setInterval(() => { if (S.user && !S.W) B.pending().then(n => { S.pending = n; paintChips(); }); }, 15000);
