@@ -346,11 +346,16 @@ function sysInHTML() {
   <button class="cta" data-act="syssave" ${Y.busy ? "disabled" : ""}>${esc(t("sSave"))}</button></section>`;
 }
 // ---------- สั่งงาน (แอดมิน): EHS / HLY / OA — HLY/OA เป็นคิวรอ Claude มาอ่านและทำ ไม่มีตัวทำงานอัตโนมัติ ----------
-S.cmd = { sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
+const CMD_TON = ["480000567", "480001539"], CMD_KG = ["480001212", "480001209"];   // หน่วยบนเว็บ HLY ที่ยืนยันแล้ว: สองรหัสแรกเป็นตัน สองรหัสหลังเป็น KG
+const cmdReqNew = () => ({ q: {}, info: {}, why: "", gen: 0 });
+const CMD_SHORT = { "480000567": "NaOH", "480001539": "PAM+", "480001212": "PAM-", "480001209": "PAC" };
+const cmdShort = x => CMD_SHORT[x.code] || x.name;
+const CMD_USE = { "Sewage Discharge": "บำบัดน้ำเสีย", "Labour protection fee": "อุปกรณ์ป้องกัน", "Equipment repair": "ซ่อมอุปกรณ์", "Office usage": "ใช้ทั่วไป" };
+S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
 const CMD_SECS = [["ehs", "EHS"], ["HLY", "HLY"], ["OA", "OA"]];
 const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "รอข้อมูลจากผู้ใช้": "wait", "บันทึกร่างแล้ว": "draft", "ส่งแล้ว": "sent", "ไม่สำเร็จ": "fail", "ยกเลิก": "cancel" };
 const cmdDraft = k => S.cmd.d[k] || (S.cmd.d[k] = { text: "", files: [], gen: 0, cid: "" });
-const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
+const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
 async function cmdLoad() {
   const C0 = S.cmd, sec = C0.sec; if (sec === "ehs" || !isAdmin()) return;
   try { const tasks = await B.taskList(sec); if (S.cmd !== C0) return; C0.list[sec] = tasks; if (C0.loadErr) C0.loadErr = false; }
@@ -365,6 +370,29 @@ function cmdEnter() {
 const cmdBox = (k, label, ph) => { const d = cmdDraft(k); return `<textarea class="inp cmdta g${d.gen}" rows="3" data-bind="cmd.d.${esc(k)}.text" maxlength="2000" placeholder="${esc(ph)}" aria-label="${esc(label)}">${esc(d.text)}</textarea>
   <label class="ghost wide cmdpick">${ic("paperclip")}<span>${esc(t("cmdAttach"))}</span><input type="file" class="g${d.gen}" multiple accept="image/*,.pdf,.xlsx,.xls,.docx,.doc" data-act="cmdfile" data-k="${esc(k)}"></label>
   ${d.files.length ? `<div class="cmdfiles">${d.files.map((f, i) => `<button class="fchip on" data-act="cmdunfile" data-k="${esc(k)}" data-i="${i}">${esc(f.name)} ${ic("x", "s")}</button>`).join("")}</div>` : ""}`; };
+function cmdReqHTML() {
+  const r = S.cmd.req, items = S.cmd.items;
+  if (!items) return `<p class="hint">${esc(S.cmd.itemsErr ? t("eNet") : t("sLoading"))}</p>`;
+  const row = x => { const kg = CMD_TON.includes(x.code) || CMD_KG.includes(x.code), u = kg ? "KG" : x.unit.replace(/^1\s*/, "").replace(/\s*\(.*\)/, "") || t("cmdQty"), nm = cmdShort(x);
+    return `<div class="cmdq"><button type="button" class="cmdnm" data-act="cmdinfo" data-code="${esc(x.code)}" aria-expanded="${!!r.info[x.code]}">${esc(nm)} ${ic("info", "s")}</button><input class="inp g${r.gen}" inputmode="decimal" data-bind="cmd.req.q.${esc(x.code)}" value="${esc(r.q[x.code] || "")}" placeholder="${esc(u)}" aria-label="${esc(nm + " " + u)}">${r.info[x.code] ? `<small>${esc(x.name)} · ${esc(x.code)}${x.size ? " · " + esc(x.size) : ""}${x.unit ? " · " + esc(x.unit) : ""}${CMD_TON.includes(x.code) ? " · " + esc(t("cmdTon")) : ""}</small>` : ""}</div>`; };
+  return `${[["chem", "cmdG_chem"], ["supply", "cmdG_supply"], ["part", "cmdG_part"]].map(([g, l]) => { const xs = items.filter(x => x.g === g); return xs.length ? `<details class="ehsf" data-g="${g}" ${g === "chem" || xs.some(x => r.q[x.code]) ? "open" : ""}><summary><b>${esc(t(l))} (${xs.length})</b></summary>${xs.map(row).join("")}</details>` : ""; }).join("")}
+    <input class="inp g${r.gen}" data-bind="cmd.req.why" maxlength="200" value="${esc(r.why)}" placeholder="${esc(t("cmdWhy"))}" aria-label="${esc(t("cmdWhy"))}">`;
+}
+function cmdReqText() {
+  const r = S.cmd.req, by = {};
+  for (const x of S.cmd.items || []) {
+    const raw = String(r.q[x.code] || "").replace(/,/g, "").trim(); if (!raw) continue; const n = Number(raw); if (!(n > 0) || n > 100000) return null;
+    const amt = CMD_TON.includes(x.code) ? `${n} KG = ${n / 1000} ตัน` : CMD_KG.includes(x.code) ? `${n} KG` : `${n} ${x.unit ? "× " + x.unit : "(หน่วยตามเว็บ)"}`;
+    const use = x.use || "ไม่ระบุ"; (by[use] || (by[use] = [])).push(`- ${cmdShort(x)} ${amt} [${x.code}]`);
+  }
+  const uses = Object.keys(by); if (!uses.length) return null;
+  return ["เบิกของโกดัง (บันทึกร่าง ยังไม่ส่ง)", ...uses.flatMap(u => [`${CMD_USE[u] || u} (${u})`, ...by[u]]), ...(r.why.trim() ? [`เหตุผล: ${r.why.trim()}`] : [])].join("\n");
+}
+async function cmdItems() {
+  const C0 = S.cmd; if (C0.items) return; C0.itemsErr = false;
+  try { const items = await B.taskItems(); if (S.cmd !== C0) return; C0.items = items; } catch (x) { if (x.code === "auth") return forceLogout(); C0.itemsErr = true; }
+  if (S.tab === "cmd" && !S.W && !S.sheet) render();
+}
 function cmdTaskHTML(x) {
   const st = CMD_ST[String(x.status).trim()], open = st === "new" || st === "wait" || st === "draft" || st === "fail";
   return `<section class="card cmdtask"><div class="cmdhead"><span class="cmdst ${st || ""}">${esc(st ? t("cmdS_" + st) : x.status)}</span><small>${esc(x.at)}</small></div>
@@ -378,7 +406,8 @@ function cmdHTML() {
   if (sec === "ehs") return `${nav}<section class="card"><h3>${esc(t("ehsT"))}</h3>${ehsTrackHTML(ehsMini.st)}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
   const list = C0.list[sec];
   return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
-    ${cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
+    ${sec === "HLY" ? `<div class="segc cmdfn"><button class="${C0.fn === "free" ? "on" : ""}" data-act="cmdfn" data-v="free">${esc(t("cmdFnFree"))}</button><button class="${C0.fn === "req" ? "on" : ""}" data-act="cmdfn" data-v="req">${esc(t("cmdFnReq"))}</button></div>` : ""}
+    ${sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
     ${C0.err ? `<p class="errTxt">${esc(C0.err)}</p>` : ""}${C0.ok ? `<p class="okTxt">${esc(C0.ok)}</p>` : ""}
     <button class="cta" data-act="cmdsend" ${C0.busy ? "disabled" : ""}>${esc(C0.busy ? t("wait") : t("cmdSend"))}</button>
     <p class="hint">${esc(t("cmdQueueNote"))}</p></section>
@@ -396,7 +425,7 @@ async function cmdPickFiles(el) {
 }
 async function cmdRun(k, fn) {
   const C0 = S.cmd; C0.busy = true; C0.err = C0.ok = ""; render();
-  try { await fn(); if (k) { const g = cmdDraft(k).gen + 1; C0.d[k] = { text: "", files: [], gen: g, cid: "" }; } C0.ok = t("cmdDone"); }
+  try { const res = await fn(); if (k === "req") C0.req = { ...cmdReqNew(), gen: C0.req.gen + 1 }; else if (k) { const g = cmdDraft(k).gen + 1; C0.d[k] = { text: "", files: [], gen: g, cid: "" }; } C0.ok = t("cmdDone") + (res && res.kick ? " · " + t("cmdKick_" + res.kick) : ""); }
   catch (x) { if (x.code === "auth") return forceLogout(); C0.err = errMsg(x.code); }
   C0.busy = false; render(); cmdLoad();
 }
@@ -838,9 +867,13 @@ document.addEventListener("click", async e => {
       await doAuth(async () => { const r = await B.signup(f.code, f.name, f.pwd, f.adminCode); S.f = { adminDone: r.status === "active" }; S.authView = "pending"; }); return; }
     case "logout": cmdReset(); S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "cmdsec": S.cmd.sec = v; cmdEnter(); break;
+    case "cmdfn": S.cmd.fn = v; S.cmd.err = S.cmd.ok = ""; if (v === "req") cmdItems(); break;
+    case "cmdinfo": S.cmd.req.info[el.dataset.code] = !S.cmd.req.info[el.dataset.code]; break;
     case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
     case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;
-    case "cmdsend": { const k = S.cmd.sec, d = cmdDraft(k); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
+    case "cmdsend": { const k = S.cmd.sec; if (S.cmd.busy) return;
+      if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun("req", () => B.taskAdd(k, r.cid, text, [])); return; }
+      const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
     case "cmdreply": { const id = el.dataset.id, d = cmdDraft(id); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } cmdRun(id, () => B.taskUpdate({ id, text: d.text, files: d.files })); return; }
     case "cmdcancel": { if (S.cmd.busy || !confirm(t("cmdCancelQ"))) return; cmdRun("", () => B.taskUpdate({ id: el.dataset.id, cancel: true })); return; }
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "cmd") cmdEnter(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
