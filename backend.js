@@ -74,6 +74,7 @@ const Api = {
   async adminUsers() { return (await call("admin_users", {})).users; },
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
   async adminUserDel(code) { await call("admin_user_del", { code }); return code; },
+  async draftAdd(kind, clientId) { return await call("draft_add", { kind, clientId }); },
   async taskItems() { return (await call("task_items", {})).items; },
   async taskList(sec) { return (await call("task_list", { sec })).tasks; },
   async taskAdd(sec, clientId, text, files) { return await call("task_add", { sec, clientId, text, files }); },
