@@ -556,10 +556,11 @@ function morphInto(root, html) {
 function paint() {
   document.documentElement.lang = S.lang; applyTheme();
   const root = $("app"); document.body.classList.toggle("authpg", !S.user); document.body.classList.toggle("wiz", !!(S.user && S.W)); const bgEl = $("bg"); if (bgEl) { const m = S.user ? "" : "l"; if (bgEl.dataset.m !== m) { bgEl.dataset.m = m; bgEl.innerHTML = S.user ? "" : (matchMedia("(prefers-reduced-motion:reduce)").matches ? SCENE_LOGIN.replace(/<animateTransform[^>]*>/g, "").replace(/ transform="scale\(0\.02\)"/g, "") : SCENE_LOGIN); } }
+  if (!S.user || S.W) delete document.body.dataset.pg;
   if (!S.user) { root.__h = null; root.innerHTML = authHTML() + sheetHTML(); return; }
   if (S.W) { root.__h = null; root.innerHTML = wizardHTML(); afterWizard(); return; }
   if ((S.tab === "cmd" || S.tab === "admin") && !isAdmin()) S.tab = "home";
-  ls.set("tab", S.tab);
+  ls.set("tab", S.tab); document.body.dataset.pg = S.tab;
   const view = S.tab === "home" ? hubHTML() : S.tab === "check" ? subnavHTML() + homeHTML() : S.tab === "photos" ? subnavHTML() + photosHTML() : S.tab === "dash" ? subnavHTML() + dashHTML() : S.tab === "learn" ? learnHTML() : S.tab === "cmd" ? cmdHTML() : SYS_TABS.includes(S.tab) ? subnavHTML() + sysView() : adminHTML();
   const tabs = [["home", "droplets", "tabHome", () => S.tab === "home"], ...mods().map(m => [m.tab, m.icon, m.l, () => m.on(S.tab)])];
   const html = `<header class="top"><div class="brand"><span class="logo">${ic("droplets")}</span><span>${esc(t("app"))}</span></div><div class="tr"><button class="iconbtn" data-act="sheet" data-v="lang" aria-label="${esc(t("langT"))}">${ic("globe")}</button><button class="avatar" data-act="sheet" data-v="profile" aria-label="${esc(t("profile"))}">${esc((S.user.name || S.user.code).trim().charAt(0).toUpperCase())}</button></div></header>

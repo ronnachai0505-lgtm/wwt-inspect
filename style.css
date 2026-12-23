@@ -361,3 +361,29 @@ input[type=date].inp{min-height:48px}
 .cmdta{width:100%;min-height:84px;resize:vertical;font:inherit;font-size:16px;margin:6px 0 8px}.cmdpick{position:relative;display:flex;justify-content:center;gap:8px;cursor:pointer}.cmdpick input{position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:pointer}.cmdfiles{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cmdfiles .fchip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmdhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.cmdhead small{color:var(--mute)}.cmdtext{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.cmdst{padding:3px 10px;border-radius:99px;background:var(--surface2);font-size:.82rem;font-weight:600}.cmdst.new,.cmdst.doing{color:var(--brandTx)}.cmdst.wait{background:var(--warnbg);color:var(--warn)}.cmdst.sent,.cmdst.draft{background:var(--okbg);color:var(--ok)}.cmdst.fail{background:var(--badbg);color:var(--badTx)}
 .cmdfn{margin:6px 0 10px}.cmdq{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:center;margin:0 0 8px}.cmdq small{display:block;color:var(--mute)}.cmdq span{overflow-wrap:anywhere}.cmdq .inp{box-sizing:border-box;width:100%;min-width:0;margin:0;padding-left:8px;padding-right:8px;font-size:16px;text-align:right}
 .cmdq{grid-template-columns:minmax(0,1fr) 110px}.cmdq small{grid-column:1/-1;color:var(--mute)}.cmdnm{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}.cmdnm svg{flex:none;color:var(--mute)}
+
+/* ===== จอคอม (กว้าง + เมาส์): กระชับ เมนูอยู่ซ้าย จัดหลายคอลัมน์ — มือถือ/แท็บเล็ตไม่เปลี่ยน ===== */
+@media (min-width:960px) and (pointer:fine){
+html{font-size:14px}html,body{font-size:14px;line-height:1.4}
+.top{padding:8px 18px}
+.tabbar{left:12px;top:64px;bottom:auto;transform:none;flex-direction:column;width:156px;gap:2px;padding:6px;border-radius:16px}
+.tabbar button{flex-direction:row;justify-content:flex-start;gap:10px;width:100%;min-width:0;min-height:40px;padding:8px 12px;border-radius:11px;font-size:.92rem}
+body[data-pg] .view{max-width:760px;margin:0 auto;padding:4px 16px 28px 184px;box-sizing:content-box}
+body:is([data-pg=home],[data-pg=dash],[data-pg=sys],[data-pg=systr],[data-pg=syschem],[data-pg=sysin],[data-pg=photos],[data-pg=admin]) .view{max-width:1120px}
+.view .card{padding:12px 16px;margin:8px 0}.view .card.slim{padding:10px 16px}.view .rep{padding:10px 12px;margin:0}
+.view h2.vt{margin:6px 2px;font-size:1.2rem}.view h3{margin-top:0;margin-bottom:8px}
+.view .segc.subnav{width:100%;justify-self:center;max-width:480px;margin-left:auto;margin-right:auto}
+.view .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+body[data-pg=home] .view{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:14px;grid-auto-rows:min-content;align-content:start}
+body[data-pg=home] .view>*{grid-column:2;margin:0 0 8px}
+body[data-pg=home] .view>.hero{grid-column:1;grid-row:1/span 9;align-self:start}
+body[data-pg=home] .view>.msn,body[data-pg=home] .view>.modcard{padding:10px 14px}
+body:is([data-pg=dash],[data-pg=sys],[data-pg=sysin],[data-pg=admin]) .view{column-count:2;column-gap:14px}
+body:is([data-pg=dash],[data-pg=sys],[data-pg=sysin],[data-pg=admin]) .view>:not(section.card){column-span:all}
+body:is([data-pg=dash],[data-pg=sys],[data-pg=sysin],[data-pg=admin]) .view>section.card{break-inside:avoid;margin:0 0 10px}
+body:is([data-pg=systr],[data-pg=syschem],[data-pg=photos]) .view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-content:start;align-items:start}
+body:is([data-pg=systr],[data-pg=syschem],[data-pg=photos]) .view>*{grid-column:1/-1;margin-top:0;margin-bottom:0}
+body:is([data-pg=systr],[data-pg=syschem]) .view>section.card,body[data-pg=photos] .view>article.rep{grid-column:auto}
+.sflow .sr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);align-items:center;gap:8px;padding:5px 0}
+.sflow .sr>*{margin:0}
+}
