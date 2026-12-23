@@ -386,7 +386,8 @@ function cmdReqText() {
     const use = x.use || "ไม่ระบุ"; (by[use] || (by[use] = [])).push(`- ${cmdShort(x)} ${amt} [${x.code}]`);
   }
   const uses = Object.keys(by); if (!uses.length) return null;
-  return ["เบิกของโกดัง (บันทึกร่าง ยังไม่ส่ง)", ...uses.flatMap(u => [`${CMD_USE[u] || u} (${u})`, ...by[u]]), ...(r.why.trim() ? [`เหตุผล: ${r.why.trim()}`] : [])].join("\n");
+  const why = r.why.trim() || [...new Set((S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim() && x.why).map(x => x.why))].join(" / ");
+  return ["เบิกของโกดัง (บันทึกร่าง ยังไม่ส่ง)", ...uses.flatMap(u => [`${CMD_USE[u] || u} (${u})`, ...by[u]]), ...(why ? [`เหตุผล: ${why}`] : [])].join("\n");
 }
 async function cmdItems() {
   const C0 = S.cmd; if (C0.items) return; C0.itemsErr = false;
@@ -905,7 +906,7 @@ document.addEventListener("click", async e => {
     case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
     case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;
     case "cmdsend": { const k = S.cmd.sec; if (S.cmd.busy) return;
-      if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); const sel = (S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim()), bad = !r.why.trim() ? "cmdNeedWhy" : sel.some(x => !x.use) || new Set(sel.map(x => x.use)).size > 1 || new Set(sel.map(x => x.g === "chem")).size > 1 ? "cmdOneKind" : "";
+      if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); const sel = (S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim()), bad = !r.why.trim() && !sel.some(x => x.why) ? "cmdNeedWhy" : sel.some(x => !x.use) || new Set(sel.map(x => x.use)).size > 1 || new Set(sel.map(x => x.g === "chem")).size > 1 ? "cmdOneKind" : "";
         if (bad) { S.cmd.err = t(bad); break; } const lines = sel.map(x => ({ code: x.code, qty: Number(String(r.q[x.code]).replace(/,/g, "")) })); cmdRun("req", () => B.draftAdd(r.cid, lines, r.why.trim(), text)); return; }
       const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
     case "cmdreply": { const id = el.dataset.id, d = cmdDraft(id); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } cmdRun(id, () => B.taskUpdate({ id, text: d.text, files: d.files })); return; }
