@@ -357,7 +357,7 @@ const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "ร�
 const cmdDraft = k => S.cmd.d[k] || (S.cmd.d[k] = { text: "", files: [], gen: 0, cid: "" });
 const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
 async function cmdLoad() {
-  const C0 = S.cmd, sec = C0.sec; if (sec === "ehs" || !isAdmin()) return;
+  const C0 = S.cmd, sec = C0.sec; if (sec === "ehs" || sec === "key" || !isAdmin()) return;
   try { const tasks = await B.taskList(sec); if (S.cmd !== C0) return; const same = !C0.loadErr && JSON.stringify(tasks) === JSON.stringify(C0.list[sec]); C0.list[sec] = tasks; C0.loadErr = false; if (same) return; }
   catch (x) { if (x.code === "auth") return forceLogout(); C0.loadErr = true; }
   if (S.tab === "cmd" && !S.W && !S.sheet) render();
@@ -411,9 +411,39 @@ function cmdTaskHTML(x) {
     ${x.doc || x.note ? `<div class="okbox"><div>${x.doc ? `<b>${esc(t("cmdDoc"))}: ${esc(x.doc)}</b>` : ""}${x.note ? `<p class="cmdtext">${esc(x.note)}</p>` : ""}</div></div>` : ""}
     ${open ? `<details class="ehsf"><summary><b>${esc(t("cmdMore"))}</b></summary>${cmdBox(x.id, t("cmdMore"), t("cmdMorePh"))}<div class="rowin"><button class="cta sm" data-act="cmdreply" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdSendMore"))}</button>${st === "new" || st === "wait" ? `<button class="ghost" data-act="cmdcancel" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdCancel"))}</button>` : ""}</div></details>` : ""}</section>`;
 }
+const ghTone = g => !g ? "" : !g.set || g.fail || (g.days != null && g.days < 0) ? "bad" : g.days != null && g.days <= 30 ? "warn" : "ok";
+function ghHTML() {
+  const C0 = S.cmd, g = C0.gh;
+  if (!g) return `<p class="hint">${esc(t("sLoading"))}</p>`;
+  const tone = ghTone(g), bad = tone === "bad", warn = tone === "warn";
+  const msg = !g.set ? t("ghNone") : g.days != null && g.days < 0 ? t("ghExpired") : g.fail ? t("ghFail") : t("ghOk") + (g.days != null ? " · " + t("ghLeft").replace("{n}", g.days) : "");
+  return `<section class="card slim gh ${bad ? "bad" : warn ? "warn" : "ok"}"><div class="gh-h">${ic(bad || warn ? "triangle-alert" : "circle-check", "s")}<b>${esc(msg)}</b><button class="ghost sm" data-act="ghopen">${esc(t(g.set ? "ghRenew" : "ghSet"))}</button></div>${C0.ghOpen ? `
+    <ol class="hint gh-s"><li>${esc(t(g.set ? "ghS1r" : "ghS1n"))}</li><li>${esc(t("ghS2"))}</li></ol>
+    <a class="ghost wide" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">${esc(t("ghGo"))}</a>
+    <input class="inp" id="ghtok" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(t("ghPaste"))}" aria-label="${esc(t("ghPaste"))}">
+    <label class="sfl full"><span>${esc(t("ghDate"))}</span><input class="inp" id="ghexp" type="date"></label>
+    <button class="cta" data-act="ghsave" ${C0.ghSaving ? "disabled" : ""}>${esc(t(C0.ghSaving ? "ghTrying" : "ghSaveBtn"))}</button>` : ""}${C0.ghMsg ? `<p class="hint" role="status">${esc(C0.ghMsg)}</p>` : ""}</section>`;
+}
+async function ghLoad() {
+  const C0 = S.cmd;
+  try { C0.gh = await B.ghStatus(); if (S.cmd === C0 && S.tab === "cmd" && !S.W && !S.sheet) render(); } catch (x) { if (x.code === "auth") forceLogout(); }
+}
+async function ghSave() {
+  const C0 = S.cmd, el = $("ghtok"), token = el ? el.value.trim() : "", exp = $("ghexp") ? $("ghexp").value : "";
+  if (!token || C0.ghSaving) return;
+  C0.ghSaving = true; C0.ghMsg = ""; render();
+  try {
+    const r = await B.ghSave(token, exp);
+    if (r.saved) { C0.gh = r; C0.ghOpen = false; C0.ghMsg = t("ghSaved"); if ($("ghtok")) $("ghtok").value = ""; }
+    else C0.ghMsg = r.why === "format" ? t("ghBadFmt") : r.why === "net" ? t("ghNet") : t("ghReject").replace("{c}", r.why);
+  } catch (x) { if (x.code === "auth") return forceLogout(); C0.ghMsg = errMsg(x.code); }
+  C0.ghSaving = false; render();
+}
 function cmdHTML() {
   const C0 = S.cmd, sec = C0.sec;
-  const nav = `<div class="segc subnav">${CMD_SECS.map(([k, l]) => `<button class="${sec === k ? "on" : ""}" data-act="cmdsec" data-v="${k}">${l}</button>`).join("")}</div>`;
+  if (!C0.gh && !C0.ghBusy) { C0.ghBusy = true; setTimeout(ghLoad, 0); }
+  const tone = ghTone(C0.gh), nav = `<div class="segc subnav s4">${[...CMD_SECS, ["key", esc(t("ghTab"))]].map(([k, l]) => `<button class="${sec === k ? "on" : ""}" data-act="cmdsec" data-v="${k}">${l}${k === "key" && tone && tone !== "ok" ? `<i class="ghdot ${tone}"></i>` : ""}</button>`).join("")}</div>`;
+  if (sec === "key") return `${nav}${ghHTML()}`;
   if (sec === "ehs") return `${nav}<section class="card"><h3>${esc(t("ehsT"))}</h3>${ehsTrackHTML(ehsMini.st)}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
   const list = C0.list[sec];
   return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
@@ -882,6 +912,8 @@ document.addEventListener("click", async e => {
     case "cmdsec": S.cmd.sec = v; cmdEnter(); break;
     case "cmdfn": S.cmd.fn = v; S.cmd.err = S.cmd.ok = ""; if (v === "req") cmdItems(); break;
     case "cmddraft": { if (S.cmd.busy || !confirm(t("cmdDrQ").replace("{s}", v.toUpperCase()))) return; const cid = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); cmdRun("", () => B.draftAdd(v, cid)); return; }
+    case "ghopen": S.cmd.ghOpen = !S.cmd.ghOpen; S.cmd.ghMsg = ""; break;
+    case "ghsave": ghSave(); return;
     case "cmdinfo": S.cmd.req.info[el.dataset.code] = !S.cmd.req.info[el.dataset.code]; break;
     case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
     case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;

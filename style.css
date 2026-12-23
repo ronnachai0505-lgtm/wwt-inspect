@@ -390,3 +390,6 @@ body:is([data-pg=systr],[data-pg=syschem]) .view>section.card,body[data-pg=photo
 /* ปรับสัดส่วนตามจอ: ทุกขนาดเป็น rem จึงเปลี่ยนแค่ขนาดตัวอักษรหลักของ html */
 @media (max-width:389px){html{font-size:clamp(14px,4.1vw,16px)}body{font-size:1rem}}
 @media (min-width:700px) and (pointer:coarse){html{font-size:clamp(16px,1.1vw + 8px,18px)}body{font-size:1rem}.view{max-width:44rem}}
+.gh .gh-h{display:flex;align-items:center;gap:10px}.gh .gh-h b{flex:1;min-width:0}.gh.ok .gh-h .ic{color:var(--ok)}.gh.warn{border:1.5px solid #D99A00}.gh.warn .gh-h .ic{color:#D99A00}.gh.bad{border:1.5px solid var(--badS)}.gh.bad .gh-h .ic{color:var(--badS)}.gh .gh-s{padding-left:20px}.gh>.ghost.wide,.gh>.inp,.gh>.sfl,.gh>.cta{display:block;width:100%;box-sizing:border-box;margin-top:8px;text-align:center}.gh>.sfl{text-align:left}.gh>.sfl .inp{width:100%}
+.gh>a.ghost{color:var(--brandTx);text-decoration:none;font-weight:700;padding:12px 0}
+.ghdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:5px;vertical-align:middle}.ghdot.bad{background:var(--badS)}.ghdot.warn{background:#D99A00}
