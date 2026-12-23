@@ -364,15 +364,15 @@ input[type=date].inp{min-height:48px}
 
 /* ===== จอคอม (กว้าง + เมาส์): กระชับ เมนูอยู่ซ้าย จัดหลายคอลัมน์ — มือถือ/แท็บเล็ตไม่เปลี่ยน ===== */
 @media (min-width:960px) and (pointer:fine){
-html{font-size:14px}html,body{font-size:14px;line-height:1.4}
+html{font-size:clamp(13px,.55vw + 6.5px,18px)}body{font-size:1rem;line-height:1.4}
 .top{padding:8px 18px}
-.tabbar{left:12px;top:64px;bottom:auto;transform:none;flex-direction:column;width:156px;gap:2px;padding:6px;border-radius:16px}
+.tabbar{left:12px;top:64px;bottom:auto;transform:none;flex-direction:column;width:11.2rem;gap:2px;padding:6px;border-radius:16px}
 .tabbar button{flex-direction:row;justify-content:flex-start;gap:10px;width:100%;min-width:0;min-height:40px;padding:8px 12px;border-radius:11px;font-size:.92rem}
-body[data-pg] .view{max-width:760px;margin:0 auto;padding:4px 16px 28px 184px;box-sizing:content-box}
-body:is([data-pg=home],[data-pg=dash],[data-pg=sys],[data-pg=systr],[data-pg=syschem],[data-pg=sysin],[data-pg=photos],[data-pg=admin]) .view{max-width:1120px}
+body[data-pg] .view{max-width:54rem;margin:0 auto;padding:4px 16px 28px 13.2rem;box-sizing:content-box}
+body:is([data-pg=home],[data-pg=dash],[data-pg=sys],[data-pg=systr],[data-pg=syschem],[data-pg=sysin],[data-pg=photos],[data-pg=admin]) .view{max-width:80rem}
 .view .card{padding:12px 16px;margin:8px 0}.view .card.slim{padding:10px 16px}.view .rep{padding:10px 12px;margin:0}
 .view h2.vt{margin:6px 2px;font-size:1.2rem}.view h3{margin-top:0;margin-bottom:8px}
-.view .segc.subnav{width:100%;justify-self:center;max-width:480px;margin-left:auto;margin-right:auto}
+.view .segc.subnav{width:100%;justify-self:center;max-width:34rem;margin-left:auto;margin-right:auto}
 .view .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
 body[data-pg=home] .view{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:14px;grid-auto-rows:min-content;align-content:start}
 body[data-pg=home] .view>*{grid-column:2;margin:0 0 8px}
@@ -387,3 +387,6 @@ body:is([data-pg=systr],[data-pg=syschem]) .view>section.card,body[data-pg=photo
 .sflow .sr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);align-items:center;gap:8px;padding:5px 0}
 .sflow .sr>*{margin:0}
 }
+/* ปรับสัดส่วนตามจอ: ทุกขนาดเป็น rem จึงเปลี่ยนแค่ขนาดตัวอักษรหลักของ html */
+@media (max-width:389px){html{font-size:clamp(14px,4.1vw,16px)}body{font-size:1rem}}
+@media (min-width:700px) and (pointer:coarse){html{font-size:clamp(16px,1.1vw + 8px,18px)}body{font-size:1rem}.view{max-width:44rem}}
