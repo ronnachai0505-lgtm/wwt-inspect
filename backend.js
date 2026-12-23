@@ -75,7 +75,7 @@ const Api = {
   async adminUserSet(o) { return (await call("admin_user_set", o)).user; },
   async adminUserDel(code) { await call("admin_user_del", { code }); return code; },
   async ghStatus() { return await call("gh_status", {}); },
-  async ghSave(token, exp) { return await call("gh_save", { token, exp }); },
+  async ghSave(ghKey, exp) { return await call("gh_save", { ghKey, exp }); },
   async draftAdd(kind, clientId) { return await call("draft_add", { kind, clientId }); },
   async taskItems() { return (await call("task_items", {})).items; },
   async taskList(sec) { return (await call("task_list", { sec })).tasks; },
