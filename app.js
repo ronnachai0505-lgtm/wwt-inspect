@@ -389,6 +389,49 @@ function cmdReqText() {
   const why = r.why.trim() || [...new Set((S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim() && x.why).map(x => x.why))].join(" / ");
   return ["เบิกของโกดัง (บันทึกร่าง ยังไม่ส่ง)", ...uses.flatMap(u => [`${CMD_USE[u] || u} (${u})`, ...by[u]]), ...(why ? [`เหตุผล: ${why}`] : [])].join("\n");
 }
+// พิมพ์สั่งเบิก: จับชื่อของกับจำนวนจากข้อความ (ไม่ใช้ AI) — ไม่แน่ใจข้อไหนให้บอก ไม่เดา; ผู้ใช้ยืนยันก่อนส่ง
+const CMD_ALIAS = { "480000567": ["naoh", "โซดาไฟ"], "480001539": ["pam+", "แพม+", "ประจุบวก", "cationic"], "480001212": ["pam-", "แพม-", "ประจุลบ", "anion"], "480001209": ["pac", "แพค"] };
+function cmdParse(text, items) {
+  const why = ((text.match(/(?:เพื่อ|เหตุผล\s*:?)\s*([^\n]+)$/) || [])[1] || "").trim();
+  let s = (why ? text.slice(0, text.search(/(?:เพื่อ|เหตุผล)/)) : text).toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1");
+  const names = [];
+  for (const x of items) for (const n of [x.code, x.name, ...(CMD_ALIAS[x.code] || [])]) { const k = String(n).toLowerCase().trim(); if (k.length > 1) names.push([k, x]); }
+  names.sort((a, b) => b[0].length - a[0].length);
+  const hits = [];
+  for (const [k, x] of names) for (let i = s.indexOf(k); i >= 0; i = s.indexOf(k, i + 1)) {
+    if (/^[a-z]/.test(k) && /[a-z]/.test(s[i - 1] || "")) continue;
+    hits.push({ i, end: i + k.length, x }); s = s.slice(0, i) + "\u0001".repeat(k.length) + s.slice(i + k.length);
+  }
+  if (!hits.length) return { err: "cmdPNone" };
+  hits.sort((a, b) => a.i - b.i);
+  const lines = [];
+  let rest = s.slice(0, hits[0].i);
+  for (let n = 0; n < hits.length; n++) {
+    const h = hits[n], seg = s.slice(h.end, n + 1 < hits.length ? hits[n + 1].i : s.length).replace(/\d+(?:\.\d+)?\s*%/g, " "), m = seg.match(/(\d+(?:\.\d+)?)\s*(ตัน|กก\.?|กิโล(?:กรัม)?|kg|ถุง|กระสอบ|แกลลอน|ถัง)?/);
+    if (!m) { if (/[^\s\u0001()%,]/.test(seg) && n + 1 === hits.length) return { err: "cmdPQty", name: cmdShort(h.x) }; if (lines.some(l => l.x === h.x) || (hits[n + 1] && hits[n + 1].x === h.x)) continue; return { err: "cmdPQty", name: cmdShort(h.x) }; }
+    const weighed = CMD_TON.includes(h.x.code) || CMD_KG.includes(h.x.code), u = m[2] || "";
+    if (weighed && /ถุง|กระสอบ|แกลลอน|ถัง/.test(u)) return { err: "cmdPKg", name: cmdShort(h.x) };
+    const q = Number(m[1]) * (weighed && u === "ตัน" ? 1000 : 1);
+    if (!(q > 0) || q > 100000 || lines.some(l => l.x === h.x)) return { err: "cmdPQty", name: cmdShort(h.x) };
+    lines.push({ x: h.x, qty: q }); rest += seg.replace(m[0], " ");
+  }
+  if (/\d/.test(rest.replace(/\d+(?:\.\d+)?\s*%/g, ""))) return { err: "cmdPExtra" };
+  if (!lines.length) return { err: "cmdPNone" };
+  if (lines.some(l => !l.x.use) || new Set(lines.map(l => l.x.use)).size > 1 || new Set(lines.map(l => l.x.g === "chem")).size > 1) return { err: "cmdOneKind" };
+  const reason = why || [...new Set(lines.map(l => l.x.why).filter(Boolean))].join(" / ");
+  if (!reason) return { err: "cmdPWhy" };
+  return { lines, why: reason };
+}
+async function cmdSendTyped(d) {
+  const C0 = S.cmd; C0.err = C0.ok = "";
+  await cmdItems(); if (S.cmd !== C0) return;
+  if (!C0.items) { C0.err = t("eNet"); return render(); }
+  const p = cmdParse(d.text, C0.items);
+  if (p.err) { C0.err = t(p.err).replace("{n}", p.name || ""); return render(); }
+  const sum = [t("cmdPOk"), ...p.lines.map(l => `- ${cmdShort(l.x)} ${l.qty} ${CMD_TON.includes(l.x.code) || CMD_KG.includes(l.x.code) ? "KG" : l.x.unit} [${l.x.code}]`), `${p.lines[0].x.use} · ${p.lines[0].x.g === "chem" ? "3482" : "3481"}`, `${t("cmdPReason")}: ${p.why}`].join("\n");
+  if (!confirm(sum)) return render();
+  cmdRun("HLY", () => B.draftAdd(d.cid, p.lines.map(l => ({ code: l.x.code, qty: l.qty })), p.why, d.text.trim() + "\n" + sum.split("\n").slice(1).join("\n")));
+}
 async function cmdItems() {
   const C0 = S.cmd; if (C0.items) return; C0.itemsErr = false;
   try { const items = await B.taskItems(); if (S.cmd !== C0) return; C0.items = items; } catch (x) { if (x.code === "auth") return forceLogout(); C0.itemsErr = true; }
@@ -908,7 +951,7 @@ document.addEventListener("click", async e => {
     case "cmdsend": { const k = S.cmd.sec; if (S.cmd.busy) return;
       if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); const sel = (S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim()), bad = !r.why.trim() && !sel.some(x => x.why) ? "cmdNeedWhy" : sel.some(x => !x.use) || new Set(sel.map(x => x.use)).size > 1 || new Set(sel.map(x => x.g === "chem")).size > 1 ? "cmdOneKind" : "";
         if (bad) { S.cmd.err = t(bad); break; } const lines = sel.map(x => ({ code: x.code, qty: Number(String(r.q[x.code]).replace(/,/g, "")) })); cmdRun("req", () => B.draftAdd(r.cid, lines, r.why.trim(), text)); return; }
-      const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
+      const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); if (k === "HLY" && !d.files.length && /เบิก/.test(d.text)) { cmdSendTyped(d); return; } cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
     case "cmdreply": { const id = el.dataset.id, d = cmdDraft(id); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } cmdRun(id, () => B.taskUpdate({ id, text: d.text, files: d.files })); return; }
     case "cmdcancel": { if (S.cmd.busy || !confirm(t("cmdCancelQ"))) return; cmdRun("", () => B.taskUpdate({ id: el.dataset.id, cancel: true })); return; }
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "cmd") cmdEnter(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
