@@ -353,7 +353,7 @@ const cmdShort = x => CMD_SHORT[x.code] || x.name;
 const CMD_USE = { "Sewage Discharge": "บำบัดน้ำเสีย", "Labour protection fee": "อุปกรณ์ป้องกัน", "Equipment repair": "ซ่อมอุปกรณ์", "Office usage": "ใช้ทั่วไป" };
 S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
 const CMD_SECS = [["ehs", "EHS"], ["HLY", "HLY"], ["OA", "OA"]];
-const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "รอข้อมูลจากผู้ใช้": "wait", "บันทึกร่างแล้ว": "draft", "ส่งแล้ว": "sent", "ไม่สำเร็จ": "fail", "ยกเลิก": "cancel" };
+const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "รอข้อมูลจากผู้ใช้": "wait", "บันทึกร่างแล้ว": "draft", "รอส่ง": "queue", "กำลังส่ง": "sending", "ส่งแล้ว": "sent", "ไม่สำเร็จ": "fail", "ยกเลิก": "cancel" };
 const cmdDraft = k => S.cmd.d[k] || (S.cmd.d[k] = { text: "", files: [], gen: 0, cid: "" });
 const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
 async function cmdLoad() {
@@ -364,7 +364,7 @@ async function cmdLoad() {
 }
 function cmdEnter() {
   S.cmd.err = S.cmd.ok = ""; clearInterval(S.cmd.timer);
-  S.cmd.timer = setInterval(() => { if (S.tab !== "cmd" || !S.user) return clearInterval(S.cmd.timer); const busy = (S.cmd.list[S.cmd.sec] || []).some(x => x.job && (x.status === "ใหม่" || x.status === "กำลังทำ")); S.cmd.tick = (S.cmd.tick || 0) + 1; if (!document.hidden && (busy || S.cmd.tick % 6 === 0)) cmdLoad(); }, 5000);
+  S.cmd.timer = setInterval(() => { if (S.tab !== "cmd" || !S.user) return clearInterval(S.cmd.timer); const busy = (S.cmd.list[S.cmd.sec] || []).some(x => x.job && ["ใหม่", "กำลังทำ", "รอส่ง", "กำลังส่ง"].includes(x.status)); S.cmd.tick = (S.cmd.tick || 0) + 1; if (!document.hidden && (busy || S.cmd.tick % 6 === 0)) cmdLoad(); }, 5000);
   cmdLoad();
 }
 const cmdBox = (k, label, ph) => { const d = cmdDraft(k); return `<textarea class="inp cmdta g${d.gen}" rows="3" data-bind="cmd.d.${esc(k)}.text" maxlength="2000" placeholder="${esc(ph)}" aria-label="${esc(label)}">${esc(d.text)}</textarea>
@@ -437,12 +437,22 @@ async function cmdItems() {
   try { const items = await B.taskItems(); if (S.cmd !== C0) return; C0.items = items; } catch (x) { if (x.code === "auth") return forceLogout(); C0.itemsErr = true; }
   if (S.tab === "cmd" && !S.W && !S.sheet) render();
 }
+const CMD_ICON = { new: "clock", doing: "refresh-cw", wait: "info", draft: "clipboard-check", queue: "clock", sending: "send", sent: "circle-check", fail: "circle-alert", cancel: "x" };
 function cmdTaskHTML(x) {
-  const st = CMD_ST[String(x.status).trim()], open = st === "new" || st === "wait" || st === "draft" || st === "fail";
-  return `<section class="card cmdtask"><div class="cmdhead"><span class="cmdst ${st || ""}">${esc(st ? t("cmdS_" + st) : x.status)}</span><small>${esc(x.at)}</small></div>
+  const st = CMD_ST[String(x.status).trim()], j = x.job, id = esc(x.id), off = S.cmd.busy ? "disabled" : "";
+  const btn = (act, cls, label) => `<button class="${cls}" data-act="${act}" data-id="${id}" ${off}>${esc(t(label))}</button>`;
+  const run = j && (st === "new" || st === "doing"), send = j && (st === "queue" || st === "sending");
+  const at = run ? (st === "new" ? 0 : j.step === "check" ? 2 : 1) : send ? (st === "queue" ? 0 : j.step === "check" ? 2 : 1) : -1;
+  const steps = at < 0 ? "" : `<ol class="cmdsteps">${["cmdStepQ", "cmdStepW", send ? "cmdStepS" : "cmdStepC"].map((k, i) => `<li class="${i < at ? "sd" : i === at ? "sn" : ""}">${esc(t(k))}</li>`).join("")}</ol><small class="hint">${esc(t("cmdWaitAuto"))}</small>`;
+  const note = x.note ? `<p class="cmdtext">${esc(x.note)}</p>` : "", bad = st === "fail" || /⚠|^ยังไม่ได้ส่ง/.test(x.note);
+  const acts = st === "draft" ? (j && j.kind === "hly" && x.doc && j.lines ? btn("cmdapprove", "cta sm", "cmdApprove") : "") + btn("cmdsent", "ghost", "cmdMarkSent")
+    : st === "queue" ? btn("cmdunapprove", "ghost", "cmdUnapprove") : st === "fail" || st === "cancel" ? btn("cmdremove", "ghost", "cmdRemove")
+    : st === "new" || st === "wait" ? btn("cmdcancel", "ghost", "cmdCancel") : "";
+  return `<section class="card cmdtask ${st || ""}"><div class="cmdhead"><span class="cmdst ${st || ""}">${st ? ic(CMD_ICON[st], "s") : ""}${esc(st ? t("cmdS_" + st) : x.status)}</span><small>${esc(x.at)}</small></div>${steps}
     <p class="cmdtext">${esc(x.text)}</p>${x.files.length ? `<small class="hint">${ic("paperclip", "s")} ${x.files.map(esc).join(", ")}</small>` : ""}
-    ${x.doc || x.note ? `<div class="okbox"><div>${x.doc ? `<b>${esc(t("cmdDoc"))}: ${esc(x.doc)}</b>` : ""}${x.note ? `<p class="cmdtext">${esc(x.note)}</p>` : ""}</div></div>` : ""}
-    ${open ? `<details class="ehsf"><summary><b>${esc(t("cmdMore"))}</b></summary>${cmdBox(x.id, t("cmdMore"), t("cmdMorePh"))}<div class="rowin"><button class="cta sm" data-act="cmdreply" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdSendMore"))}</button>${st === "new" || st === "wait" ? `<button class="ghost" data-act="cmdcancel" data-id="${esc(x.id)}" ${S.cmd.busy ? "disabled" : ""}>${esc(t("cmdCancel"))}</button>` : ""}</div></details>` : ""}</section>`;
+    ${x.doc || x.note ? `<div class="${bad ? "cmdbad" : "okbox"}"><div>${x.doc ? `<b>${esc(t("cmdDoc"))}: ${esc(x.doc)}</b>` : ""}${note}</div></div>` : ""}
+    ${!j && (st === "new" || st === "wait" || st === "draft" || st === "fail") ? `<details class="ehsf"><summary><b>${esc(t("cmdMore"))}</b></summary>${cmdBox(x.id, t("cmdMore"), t("cmdMorePh"))}<div class="rowin">${btn("cmdreply", "cta sm", "cmdSendMore")}</div></details>` : ""}
+    ${acts ? `<div class="cmdacts">${acts}</div>` : ""}</section>`;
 }
 const ghTone = g => !g ? "" : !g.set || g.fail || (g.days != null && g.days < 0) ? "bad" : g.days != null && g.days <= 30 ? "warn" : "ok";
 function ghHTML() {
@@ -953,6 +963,8 @@ document.addEventListener("click", async e => {
         if (bad) { S.cmd.err = t(bad); break; } const lines = sel.map(x => ({ code: x.code, qty: Number(String(r.q[x.code]).replace(/,/g, "")) })); cmdRun("req", () => B.draftAdd(r.cid, lines, r.why.trim(), text)); return; }
       const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); if (k === "HLY" && !d.files.length && /เบิก/.test(d.text)) { cmdSendTyped(d); return; } cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
     case "cmdreply": { const id = el.dataset.id, d = cmdDraft(id); if (S.cmd.busy) return; if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } cmdRun(id, () => B.taskUpdate({ id, text: d.text, files: d.files })); return; }
+    case "cmdapprove": { const x = (S.cmd.list[S.cmd.sec] || []).find(y => y.id === el.dataset.id); if (S.cmd.busy || !x || !confirm(t("cmdApproveQ").replace("{doc}", x.doc) + "\n\n" + x.text)) return; cmdRun("", () => B.taskUpdate({ id: x.id, op: "approve" })); return; }
+    case "cmdsent": case "cmdunapprove": case "cmdremove": { if (S.cmd.busy || (a !== "cmdunapprove" && !confirm(t(a === "cmdsent" ? "cmdSentQ" : "cmdRemoveQ")))) return; cmdRun("", () => B.taskUpdate({ id: el.dataset.id, op: a.slice(3) })); return; }
     case "cmdcancel": { if (S.cmd.busy || !confirm(t("cmdCancelQ"))) return; cmdRun("", () => B.taskUpdate({ id: el.dataset.id, cancel: true })); return; }
     case "tab": S.tab = v; if (v === "admin") loadAdmin(); else if (v === "cmd") cmdEnter(); else if (v === "learn") { S.ln.quiz = null; S.ln.res = null; loadLearn(); } else if (SYS_TABS.includes(v)) loadSys(v); else if (v !== "check" && v !== "home") load(); break;
     case "lopen": if (el.dataset.url) window.open(el.dataset.url, "_blank", "noopener"); return;
