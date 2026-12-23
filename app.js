@@ -474,6 +474,45 @@ function paySend() {
   p.cid = p.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
   cmdRun("pay", () => B.payAdd({ clientId: p.cid, supplier: p.sup, amount, vat: Number(p.vat), wht, invDate: p.inv, payDate: p.pay, why, again: p.again, invoice: p.invoice, files: p.files }));
 }
+// ฟอร์ม OA ตามคู่มือ: 1 定标报告审批单 → 2 洽洽合同审批 (ขอลายน้ำ) แอปสั่งให้คลาวด์ "บันทึกร่าง" เท่านั้น ไม่มีปุ่มเสนอ
+const oafNew = gen => ({ title: "", thb: "", method: "邀请招标", winner: "", committee: "", code: "", name: "", start: "", end: "", dbbg: "", contract: null, files: [], gen, cid: "" });
+function oafHTML(k) {
+  const p = S.cmd[k], field = (f, label, extra) => `<label class="sfl"><span>${esc(t(label))}</span><input class="inp g${p.gen}" data-bind="cmd.${k}.${f}" value="${esc(p[f])}" autocomplete="off" ${extra || ""}></label>`;
+  const full = (f, label, ph) => `<label class="sfl full"><span>${esc(t(label))}</span><input class="inp g${p.gen}" data-bind="cmd.${k}.${f}" maxlength="120" value="${esc(p[f])}" placeholder="${esc(ph || "")}" autocomplete="off"></label>`;
+  const pick = (slot, label, multi, accept) => `<label class="ghost wide cmdpick">${ic("paperclip")}<span>${esc(t(label))}</span><input type="file" class="g${p.gen}" ${multi ? "multiple" : ""} accept="${accept}" data-act="oaffile" data-k="${slot}"></label>`;
+  const chip = (f, slot, i) => `<button class="fchip on" data-act="oafunfile" data-k="${slot}" data-i="${i}">${esc(f.name)} ${ic("x", "s")}</button>`;
+  const more = (label) => `${pick("files", label, true, "image/*,.pdf,.xlsx,.xls,.docx,.doc")}${p.files.length ? `<div class="cmdfiles">${p.files.map((f, i) => chip(f, "files", i)).join("")}</div>` : ""}`;
+  if (k === "bid") return `${full("title", "oafBidName")}
+    <div class="segc cmdfn">${[["邀请招标", "oafNewBid"], ["商务谈判", "oafRenew"]].map(([v, l]) => `<button class="${p.method === v ? "on" : ""}" data-act="oafmethod" data-v="${v}">${esc(t(l))}</button>`).join("")}</div>
+    <div class="sgrid2">${field("thb", "oafThb", 'inputmode="decimal"')}</div>${full("winner", "oafWinner")}${full("committee", "oafCom", t("oafComPh"))}${more("oafBidFiles")}`;
+  return `${full("title", "oafConName")}
+    <div class="sgrid2">${field("code", "oafCode", 'inputmode="numeric"')}${field("thb", "oafThb", 'inputmode="decimal"')}${field("start", "oafStart", 'type="date"')}${field("end", "oafEnd", 'type="date"')}</div>
+    ${full("name", "oafSup", "TREE ECO")}${full("dbbg", "oafDbbg", "DBBG-…")}
+    ${pick("contract", "oafContract", false, ".pdf")}${p.contract ? `<div class="cmdfiles">${chip(p.contract, "contract", 0)}</div>` : ""}${more("oafSupport")}`;
+}
+async function oafPickFiles(el) {
+  const C0 = S.cmd, p = C0[C0.fnOa], k = el.dataset.k; C0.err = C0.ok = "";
+  try { for (const f of [...el.files]) { const x = await cmdRead(f);
+    if (k === "contract" && !/^data:application\/pdf;/.test(x.data)) throw Object.assign(new Error("ttype"), { code: "ttype" });
+    const rest = [...(k === "contract" ? [] : p.contract ? [p.contract] : []), ...p.files];
+    if (rest.length >= 8 || rest.reduce((n, y) => n + y.data.length, x.data.length) > 15e6) throw Object.assign(new Error("tbig"), { code: "tbig" });
+    if (k === "contract") p.contract = x; else p.files.push(x); } }
+  catch (x) { C0.err = errMsg(x.code); }
+  el.value = ""; render();
+}
+function oafSend() {
+  const k = S.cmd.fnOa, p = S.cmd[k], thb = payNum(p.thb), title = p.title.trim(), now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const files = k === "bid" ? p.files : [...(p.contract ? [p.contract] : []), ...p.files];
+  const ok = title.length >= 3 && thb > 0 && (k === "bid" ? p.winner.trim().length >= 3 && files.length : /^\d{5,10}$/.test(p.code.trim()) && p.name.trim().length >= 3 && /^DBBG-\d{8,14}$/i.test(p.dbbg.trim()) && p.start && p.end >= p.start && p.contract);
+  if (!ok) { S.cmd.err = t("oafNeed"); return render(); }
+  if (/[\u0E00-\u0E7F\u1000-\u109F]/.test(title)) { S.cmd.err = t("oafLang"); return render(); }
+  const money = thb.toLocaleString("en-US", { minimumFractionDigits: 2 });
+  const lines = k === "bid" ? [p.method, p.winner.trim(), `${t("oafCom")}: ${p.committee.trim() || t("oafComPh")}`] : [`${p.code.trim()} ${p.name.trim()}`, `${p.start} → ${p.end}`, p.dbbg.trim().toUpperCase(), t("oafWitness")];
+  if (!confirm([t("oafConfirm"), title, `${money} THB`, ...lines, files.map(f => f.name).join(", ")].join("\n"))) return;
+  p.cid = p.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+  const o = k === "bid" ? { method: p.method, winner: p.winner.trim(), committee: p.committee.trim(), date: today } : { supplierCode: p.code.trim(), supplierName: p.name.trim(), dbbg: p.dbbg.trim(), start: p.start, end: p.end };
+  cmdRun(k, () => B.oafAdd({ clientId: p.cid, kind: k, title, thb, files, ...o }));
+}
 const CMD_ICON = { new: "clock", doing: "refresh-cw", wait: "info", draft: "clipboard-check", queue: "clock", sending: "send", sent: "circle-check", fail: "circle-alert", cancel: "x" };
 function cmdTaskHTML(x) {
   const st = CMD_ST[String(x.status).trim()], j = x.job, id = esc(x.id), off = S.cmd.busy ? "disabled" : "";
@@ -528,10 +567,11 @@ function cmdHTML() {
   const list = C0.list[sec] && C0.list[sec].filter(x => !String(x.text).startsWith("บันทึกร่างทดสอบ ชื่อ TEST"));
   return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
     ${sec === "HLY" ? `<div class="segc cmdfn"><button class="${C0.fn === "free" ? "on" : ""}" data-act="cmdfn" data-v="free">${esc(t("cmdFnFree"))}</button><button class="${C0.fn === "req" ? "on" : ""}" data-act="cmdfn" data-v="req">${esc(t("cmdFnReq"))}</button><button class="${C0.fn === "pay" ? "on" : ""}" data-act="cmdfn" data-v="pay">${esc(t("cmdFnPay"))}</button></div>` : ""}
-    ${sec === "HLY" && C0.fn === "pay" ? (C0.pay || (C0.pay = payNew(0)), payHTML()) : sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
+    ${sec === "OA" ? `<div class="segc cmdfn">${[["free", "cmdFnFree"], ["bid", "oafBid"], ["con", "oafCon"]].map(([v, l]) => `<button class="${(C0.fnOa || "free") === v ? "on" : ""}" data-act="oaffn" data-v="${v}">${esc(t(l))}</button>`).join("")}</div>` : ""}
+    ${sec === "OA" && (C0.fnOa === "bid" || C0.fnOa === "con") ? (C0[C0.fnOa] || (C0[C0.fnOa] = oafNew(0)), oafHTML(C0.fnOa)) : sec === "HLY" && C0.fn === "pay" ? (C0.pay || (C0.pay = payNew(0)), payHTML()) : sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
     ${C0.err ? `<p class="errTxt">${esc(C0.err)}</p>` : ""}${C0.ok ? `<p class="okTxt">${esc(C0.ok)}</p>` : ""}
     <button class="cta" data-act="cmdsend" ${C0.busy ? "disabled" : ""}>${esc(C0.busy ? t("wait") : t("cmdSend"))}</button>
-    <p class="hint">${esc(t(sec === "HLY" && C0.fn === "pay" ? "payNote" : "cmdQueueNote"))}</p></section>
+    <p class="hint">${esc(t(sec === "HLY" && C0.fn === "pay" ? "payNote" : sec === "OA" && (C0.fnOa === "bid" || C0.fnOa === "con") ? "oafNote" : "cmdQueueNote"))}</p></section>
     <div class="cmdhead"><h3>${esc(t("cmdHistory"))}</h3><button class="iconbtn" data-act="cmdrefresh" aria-label="${esc(t("cmdRefresh"))}">${ic("refresh-cw")}</button></div>
     ${C0.loadErr ? `<p class="errTxt">${esc(t("eNet"))}</p>` : ""}${!list ? (C0.loadErr ? "" : `<p class="hint">${esc(t("sLoading"))}</p>`) : list.length ? list.map(cmdTaskHTML).join("") : `<p class="hint">${esc(t("cmdEmpty"))}</p>`}`;
 }
@@ -994,12 +1034,16 @@ document.addEventListener("click", async e => {
     case "ghsave": ghSave(); return;
     case "cmdinfo": S.cmd.req.info[el.dataset.code] = !S.cmd.req.info[el.dataset.code]; break;
     case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
+    case "oaffn": S.cmd.fnOa = v; S.cmd.err = S.cmd.ok = ""; break;
+    case "oafmethod": S.cmd.bid.method = v; S.cmd.bid.cid = ""; break;
+    case "oafunfile": { const p = S.cmd[S.cmd.fnOa]; if (el.dataset.k === "contract") p.contract = null; else p.files.splice(+el.dataset.i, 1); p.cid = ""; break; }
     case "paysup": S.cmd.pay.sup = v; S.cmd.pay.cid = ""; S.cmd.err = ""; break;
     case "payvat": S.cmd.pay.vat = v; S.cmd.pay.cid = ""; break;
     case "payunfile": if (el.dataset.k === "invoice") S.cmd.pay.invoice = null; else S.cmd.pay.files.splice(+el.dataset.i, 1); break;
     case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;
     case "cmdsend": { const k = S.cmd.sec; if (S.cmd.busy) return;
       if (k === "HLY" && S.cmd.fn === "pay") { paySend(); return; }
+      if (k === "OA" && (S.cmd.fnOa === "bid" || S.cmd.fnOa === "con")) { oafSend(); return; }
       if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); const sel = (S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim()), bad = !r.why.trim() && !sel.some(x => x.why) ? "cmdNeedWhy" : sel.some(x => !x.use) || new Set(sel.map(x => x.use)).size > 1 || new Set(sel.map(x => x.g === "chem")).size > 1 ? "cmdOneKind" : "";
         if (bad) { S.cmd.err = t(bad); break; } const lines = sel.map(x => ({ code: x.code, qty: Number(String(r.q[x.code]).replace(/,/g, "")) })); cmdRun("req", () => B.draftAdd(r.cid, lines, r.why.trim(), text)); return; }
       const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); if (k === "HLY" && !d.files.length && /เบิก/.test(d.text)) { cmdSendTyped(d); return; } cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
@@ -1088,6 +1132,7 @@ document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "cmdfile") cmdPickFiles(el);
   if (a === "payfile") payPickFiles(el);
+  if (a === "oaffile") oafPickFiles(el);
   if (a === "payagain") S.cmd.pay.again = el.checked;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
   if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, sdpByPicker ? 0 : 300); sdpByPicker = false; }
