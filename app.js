@@ -393,17 +393,6 @@ async function cmdItems() {
   try { const items = await B.taskItems(); if (S.cmd !== C0) return; C0.items = items; } catch (x) { if (x.code === "auth") return forceLogout(); C0.itemsErr = true; }
   if (S.tab === "cmd" && !S.W && !S.sheet) render();
 }
-function cmdDraftHTML(sec) {
-  const x = (S.cmd.list[sec] || []).find(y => y.job), st = x && CMD_ST[String(x.status).trim()], busy = st === "new" || st === "doing";
-  let done = 0, tone = "idle", head = t("cmdDrNone");
-  if (st === "new") { done = 1; tone = "run"; head = t("ehsHQ"); }
-  else if (st === "doing") { done = x.job.step === "check" ? 3 : 2; tone = "run"; head = t("ehsHRun"); }
-  else if (st === "draft") { done = 4; tone = "ok"; head = t("cmdS_draft") + (x.doc ? " · " + x.doc : ""); }
-  else if (st === "fail") { done = 2; tone = "bad"; head = t("cmdS_fail"); }
-  const steps = ["ehsSt1", "ehsSt2", "ehsSt3", "ehsSt4"].map((k, i) => { const c = i < done ? "ok" : i === done && tone !== "idle" ? (tone === "run" ? "run" : tone) : "todo"; return `<li class="${c}"><i>${c === "ok" ? ic("check", "s") : c === "bad" ? ic("x", "s") : i + 1}</i><span>${esc(t(k))}</span></li>`; }).join("");
-  return `<div class="etk ${tone}" role="status"><div class="etk-h"><span class="etk-dot"></span><div><b>${esc(head)}</b>${x && st !== "cancel" ? `<small>${esc(x.at)}${x.note ? " · " + esc(x.note) : ""}</small>` : ""}</div></div><ol class="etk-s">${steps}</ol></div>
-    <button class="ghost wide" data-act="cmddraft" data-v="${sec === "OA" ? "oa" : "hly"}" ${S.cmd.busy || busy ? "disabled" : ""}>${esc(t("cmdDrBtn"))}</button>`;
-}
 function cmdTaskHTML(x) {
   const st = CMD_ST[String(x.status).trim()], open = st === "new" || st === "wait" || st === "draft" || st === "fail";
   return `<section class="card cmdtask"><div class="cmdhead"><span class="cmdst ${st || ""}">${esc(st ? t("cmdS_" + st) : x.status)}</span><small>${esc(x.at)}</small></div>
@@ -445,9 +434,8 @@ function cmdHTML() {
   const tone = ghTone(C0.gh), nav = `<div class="segc subnav s4">${[...CMD_SECS, ["key", esc(t("ghTab"))]].map(([k, l]) => `<button class="${sec === k ? "on" : ""}" data-act="cmdsec" data-v="${k}">${l}${k === "key" && tone && tone !== "ok" ? `<i class="ghdot ${tone}"></i>` : ""}</button>`).join("")}</div>`;
   if (sec === "key") return `${nav}${ghHTML()}`;
   if (sec === "ehs") return `${nav}<section class="card"><h3>${esc(t("ehsT"))}</h3>${ehsTrackHTML(ehsMini.st)}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
-  const list = C0.list[sec];
+  const list = C0.list[sec] && C0.list[sec].filter(x => !String(x.text).startsWith("บันทึกร่างทดสอบ ชื่อ TEST"));
   return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
-    ${cmdDraftHTML(sec)}
     ${sec === "HLY" ? `<div class="segc cmdfn"><button class="${C0.fn === "free" ? "on" : ""}" data-act="cmdfn" data-v="free">${esc(t("cmdFnFree"))}</button><button class="${C0.fn === "req" ? "on" : ""}" data-act="cmdfn" data-v="req">${esc(t("cmdFnReq"))}</button></div>` : ""}
     ${sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
     ${C0.err ? `<p class="errTxt">${esc(C0.err)}</p>` : ""}${C0.ok ? `<p class="okTxt">${esc(C0.ok)}</p>` : ""}
@@ -911,7 +899,6 @@ document.addEventListener("click", async e => {
     case "logout": cmdReset(); S.sys.pool = []; S.sys.date = null; S.sys.data = null; S.sys.stale = false; await B.logout(); S.user = null; S.sheet = null; S.reports = null; S.authView = "login"; S.f = {}; break;
     case "cmdsec": S.cmd.sec = v; cmdEnter(); break;
     case "cmdfn": S.cmd.fn = v; S.cmd.err = S.cmd.ok = ""; if (v === "req") cmdItems(); break;
-    case "cmddraft": { if (S.cmd.busy || !confirm(t("cmdDrQ").replace("{s}", v.toUpperCase()))) return; const cid = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); cmdRun("", () => B.draftAdd(v, cid)); return; }
     case "ghopen": S.cmd.ghOpen = !S.cmd.ghOpen; S.cmd.ghMsg = ""; break;
     case "ghsave": ghSave(); return;
     case "cmdinfo": S.cmd.req.info[el.dataset.code] = !S.cmd.req.info[el.dataset.code]; break;
