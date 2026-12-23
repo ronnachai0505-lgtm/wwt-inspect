@@ -351,11 +351,11 @@ const cmdReqNew = () => ({ q: {}, info: {}, why: "", gen: 0 });
 const CMD_SHORT = { "480000567": "NaOH", "480001539": "PAM+", "480001212": "PAM-", "480001209": "PAC" };
 const cmdShort = x => CMD_SHORT[x.code] || x.name;
 const CMD_USE = { "Sewage Discharge": "บำบัดน้ำเสีย", "Labour protection fee": "อุปกรณ์ป้องกัน", "Equipment repair": "ซ่อมอุปกรณ์", "Office usage": "ใช้ทั่วไป" };
-S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
+S.cmd = { fn: "free", pay: null, req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 };
 const CMD_SECS = [["ehs", "EHS"], ["HLY", "HLY"], ["OA", "OA"]];
 const CMD_ST = { "ใหม่": "new", "กำลังทำ": "doing", "รอข้อมูลจากผู้ใช้": "wait", "บันทึกร่างแล้ว": "draft", "รอส่ง": "queue", "กำลังส่ง": "sending", "ส่งแล้ว": "sent", "ไม่สำเร็จ": "fail", "ยกเลิก": "cancel" };
 const cmdDraft = k => S.cmd.d[k] || (S.cmd.d[k] = { text: "", files: [], gen: 0, cid: "" });
-const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { fn: "free", req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
+const cmdReset = () => { clearInterval(S.cmd.timer); S.cmd = { fn: "free", pay: payNew(0), req: cmdReqNew(), sec: "ehs", list: {}, d: {}, err: "", ok: "", busy: false, timer: 0 }; };
 async function cmdLoad() {
   const C0 = S.cmd, sec = C0.sec; if (sec === "ehs" || sec === "key" || !isAdmin()) return;
   try { const tasks = await B.taskList(sec); if (S.cmd !== C0) return; const same = !C0.loadErr && JSON.stringify(tasks) === JSON.stringify(C0.list[sec]); C0.list[sec] = tasks; C0.loadErr = false; if (same) return; }
@@ -437,6 +437,43 @@ async function cmdItems() {
   try { const items = await B.taskItems(); if (S.cmd !== C0) return; C0.items = items; } catch (x) { if (x.code === "auth") return forceLogout(); C0.itemsErr = true; }
   if (S.tab === "cmd" && !S.W && !S.sheet) render();
 }
+// จ่ายซัพ (HLY Accounts Payable): แอปสั่งให้คลาวด์ "บันทึกร่าง" เท่านั้น ไม่มีปุ่มส่ง/อนุมัติ
+const PAY_SUP = { om: ["OM TECNOS", "Invoice for hazardous waste disposal payment", false], tree: ["TREE ECO", "Transportation and sludge disposal costs, including sludge disposal fees - Wastewater Treatment Department", true], cem: ["C.E.M.", "Workplace environment inspection service fee", true] };   // [ชื่อ, เหตุผลตั้งต้น, หัก ณ ที่จ่าย 3%]
+const payNew = gen => ({ sup: "om", amount: "", vat: "7", wht: "", inv: "", pay: "", why: "", again: false, invoice: null, files: [], gen, cid: "" });
+const payNum = s => { const v = String(s).replace(/,/g, "").trim(); return /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : NaN; };
+const payWht = p => { const a = payNum(p.amount); return p.wht.trim() ? payNum(p.wht) : PAY_SUP[p.sup][2] && a > 0 ? Math.round(a / (1 + p.vat / 100) * 3) / 100 : 0; };
+function payHTML() {
+  const p = S.cmd.pay, seg = (act, cur, opts) => `<div class="segc cmdfn">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join("")}</div>`;
+  const field = (k, label, extra) => `<label class="sfl"><span>${esc(t(label))}</span><input class="inp g${p.gen}" data-bind="cmd.pay.${k}" value="${esc(p[k])}" autocomplete="off" ${extra}></label>`;
+  const pick = (k, label, multi, accept) => `<label class="ghost wide cmdpick">${ic("paperclip")}<span>${esc(t(label))}</span><input type="file" class="g${p.gen}" ${multi ? "multiple" : ""} accept="${accept}" data-act="payfile" data-k="${k}"></label>`;
+  const chip = (f, k, i) => `<button class="fchip on" data-act="payunfile" data-k="${k}" data-i="${i}">${esc(f.name)} ${ic("x", "s")}</button>`;
+  return `${seg("paysup", p.sup, Object.entries(PAY_SUP).map(([k, v]) => [k, v[0]]))}
+    <div class="sgrid2">${field("amount", "payAmount", 'inputmode="decimal"')}${field("wht", "payWht", `inputmode="decimal" placeholder="${PAY_SUP[p.sup][2] ? esc(t("payAuto")) : "0"}"`)}${field("inv", "payInv", 'type="date"')}${field("pay", "payDue", 'type="date"')}</div>
+    ${seg("payvat", p.vat, [["7", "VAT 7%"], ["0", "VAT 0%"]])}
+    <label class="sfl full"><span>${esc(t("payWhy"))}</span><input class="inp g${p.gen}" data-bind="cmd.pay.why" maxlength="200" value="${esc(p.why)}" placeholder="${esc(PAY_SUP[p.sup][1])}" autocomplete="off"></label>
+    ${pick("invoice", "payInvoice", false, "image/*,.pdf")}${p.invoice ? `<div class="cmdfiles">${chip(p.invoice, "invoice", 0)}</div>` : ""}
+    ${pick("files", "payMore", true, "image/*,.pdf,.xlsx,.xls,.docx,.doc")}${p.files.length ? `<div class="cmdfiles">${p.files.map((f, i) => chip(f, "files", i)).join("")}</div>` : ""}
+    <label class="paydup"><input type="checkbox" data-act="payagain" ${p.again ? "checked" : ""}> ${esc(t("payAgain"))}</label>`;
+}
+async function payPickFiles(el) {
+  const C0 = S.cmd, p = C0.pay, k = el.dataset.k; C0.err = C0.ok = "";
+  try { for (const f of [...el.files]) { const x = await cmdRead(f);
+    if (k === "invoice" && !/^data:(image\/(jpeg|png)|application\/pdf);/.test(x.data)) throw Object.assign(new Error("ttype"), { code: "ttype" });
+    const rest = [...(k === "invoice" ? [] : p.invoice ? [p.invoice] : []), ...p.files];
+    if (rest.length >= 8 || rest.reduce((n, y) => n + y.data.length, x.data.length) > 15e6) throw Object.assign(new Error("tbig"), { code: "tbig" });
+    if (k === "invoice") p.invoice = x; else p.files.push(x); } }
+  catch (x) { C0.err = errMsg(x.code); }
+  el.value = ""; render();
+}
+function paySend() {
+  const p = S.cmd.pay, [name, why0] = PAY_SUP[p.sup], amount = payNum(p.amount), wht = payWht(p), why = p.why.trim() || why0;
+  if (!(amount > 0 && amount <= 5000000) || !(wht >= 0 && wht < amount) || !p.inv || !p.pay || !p.invoice) { S.cmd.err = t("payNeed"); return render(); }
+  if (why.length < 3 || /[\u0E00-\u0E7F\u1000-\u109F]/.test(why)) { S.cmd.err = t("payLang"); return render(); }
+  const money = n => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (!confirm([t("payConfirm"), name, `${t("payAmount")}: ${money(amount)} (VAT ${p.vat}%)`, `${t("payWht")}: ${money(wht)}`, `${t("payNet")}: ${money(amount - wht)}`, `${t("payInv")}: ${p.inv}`, `${t("payDue")}: ${p.pay}`, why, [p.invoice, ...p.files].map(f => f.name).join(", ")].join("\n"))) return;
+  p.cid = p.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+  cmdRun("pay", () => B.payAdd({ clientId: p.cid, supplier: p.sup, amount, vat: Number(p.vat), wht, invDate: p.inv, payDate: p.pay, why, again: p.again, invoice: p.invoice, files: p.files }));
+}
 const CMD_ICON = { new: "clock", doing: "refresh-cw", wait: "info", draft: "clipboard-check", queue: "clock", sending: "send", sent: "circle-check", fail: "circle-alert", cancel: "x" };
 function cmdTaskHTML(x) {
   const st = CMD_ST[String(x.status).trim()], j = x.job, id = esc(x.id), off = S.cmd.busy ? "disabled" : "";
@@ -490,11 +527,11 @@ function cmdHTML() {
   if (sec === "ehs") return `${nav}<section class="card"><h3>${esc(t("ehsT"))}</h3>${ehsTrackHTML(ehsMini.st)}<p class="hint">${esc(t("ehsHint"))}</p><button class="cta sm" data-act="ehsopen">${esc(t("ehsOpen"))}</button></section>`;
   const list = C0.list[sec] && C0.list[sec].filter(x => !String(x.text).startsWith("บันทึกร่างทดสอบ ชื่อ TEST"));
   return `${nav}<section class="card"><h3>${esc(t("cmdT_" + sec))}</h3><p class="hint">${esc(t("cmdHint_" + sec))}</p>
-    ${sec === "HLY" ? `<div class="segc cmdfn"><button class="${C0.fn === "free" ? "on" : ""}" data-act="cmdfn" data-v="free">${esc(t("cmdFnFree"))}</button><button class="${C0.fn === "req" ? "on" : ""}" data-act="cmdfn" data-v="req">${esc(t("cmdFnReq"))}</button></div>` : ""}
-    ${sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
+    ${sec === "HLY" ? `<div class="segc cmdfn"><button class="${C0.fn === "free" ? "on" : ""}" data-act="cmdfn" data-v="free">${esc(t("cmdFnFree"))}</button><button class="${C0.fn === "req" ? "on" : ""}" data-act="cmdfn" data-v="req">${esc(t("cmdFnReq"))}</button><button class="${C0.fn === "pay" ? "on" : ""}" data-act="cmdfn" data-v="pay">${esc(t("cmdFnPay"))}</button></div>` : ""}
+    ${sec === "HLY" && C0.fn === "pay" ? (C0.pay || (C0.pay = payNew(0)), payHTML()) : sec === "HLY" && C0.fn === "req" ? cmdReqHTML() : cmdBox(sec, t("cmdT_" + sec), t("cmdPh_" + sec))}
     ${C0.err ? `<p class="errTxt">${esc(C0.err)}</p>` : ""}${C0.ok ? `<p class="okTxt">${esc(C0.ok)}</p>` : ""}
     <button class="cta" data-act="cmdsend" ${C0.busy ? "disabled" : ""}>${esc(C0.busy ? t("wait") : t("cmdSend"))}</button>
-    <p class="hint">${esc(t("cmdQueueNote"))}</p></section>
+    <p class="hint">${esc(t(sec === "HLY" && C0.fn === "pay" ? "payNote" : "cmdQueueNote"))}</p></section>
     <div class="cmdhead"><h3>${esc(t("cmdHistory"))}</h3><button class="iconbtn" data-act="cmdrefresh" aria-label="${esc(t("cmdRefresh"))}">${ic("refresh-cw")}</button></div>
     ${C0.loadErr ? `<p class="errTxt">${esc(t("eNet"))}</p>` : ""}${!list ? (C0.loadErr ? "" : `<p class="hint">${esc(t("sLoading"))}</p>`) : list.length ? list.map(cmdTaskHTML).join("") : `<p class="hint">${esc(t("cmdEmpty"))}</p>`}`;
 }
@@ -509,7 +546,7 @@ async function cmdPickFiles(el) {
 }
 async function cmdRun(k, fn) {
   const C0 = S.cmd; C0.busy = true; C0.err = C0.ok = ""; render();
-  try { const res = await fn(); if (k === "req") C0.req = { ...cmdReqNew(), gen: C0.req.gen + 1 }; else if (k) { const g = cmdDraft(k).gen + 1; C0.d[k] = { text: "", files: [], gen: g, cid: "" }; } C0.ok = t("cmdDone") + (res && res.kick ? " · " + t("cmdKick_" + res.kick) : ""); }
+  try { const res = await fn(); if (k === "req") C0.req = { ...cmdReqNew(), gen: C0.req.gen + 1 }; else if (k === "pay") C0.pay = payNew(C0.pay.gen + 1); else if (k) { const g = cmdDraft(k).gen + 1; C0.d[k] = { text: "", files: [], gen: g, cid: "" }; } C0.ok = t("cmdDone") + (res && res.kick ? " · " + t("cmdKick_" + res.kick) : ""); }
   catch (x) { if (x.code === "auth") return forceLogout(); C0.err = errMsg(x.code); }
   C0.busy = false; render(); cmdLoad();
 }
@@ -957,8 +994,12 @@ document.addEventListener("click", async e => {
     case "ghsave": ghSave(); return;
     case "cmdinfo": S.cmd.req.info[el.dataset.code] = !S.cmd.req.info[el.dataset.code]; break;
     case "cmdrefresh": S.cmd.err = S.cmd.ok = ""; cmdLoad(); return;
+    case "paysup": S.cmd.pay.sup = v; S.cmd.pay.cid = ""; S.cmd.err = ""; break;
+    case "payvat": S.cmd.pay.vat = v; S.cmd.pay.cid = ""; break;
+    case "payunfile": if (el.dataset.k === "invoice") S.cmd.pay.invoice = null; else S.cmd.pay.files.splice(+el.dataset.i, 1); break;
     case "cmdunfile": cmdDraft(el.dataset.k).files.splice(+el.dataset.i, 1); break;
     case "cmdsend": { const k = S.cmd.sec; if (S.cmd.busy) return;
+      if (k === "HLY" && S.cmd.fn === "pay") { paySend(); return; }
       if (k === "HLY" && S.cmd.fn === "req") { const text = cmdReqText(), r = S.cmd.req; if (!text) { S.cmd.err = t("eFill"); break; } if (!confirm(text)) return; r.cid = r.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); const sel = (S.cmd.items || []).filter(x => String(r.q[x.code] || "").trim()), bad = !r.why.trim() && !sel.some(x => x.why) ? "cmdNeedWhy" : sel.some(x => !x.use) || new Set(sel.map(x => x.use)).size > 1 || new Set(sel.map(x => x.g === "chem")).size > 1 ? "cmdOneKind" : "";
         if (bad) { S.cmd.err = t(bad); break; } const lines = sel.map(x => ({ code: x.code, qty: Number(String(r.q[x.code]).replace(/,/g, "")) })); cmdRun("req", () => B.draftAdd(r.cid, lines, r.why.trim(), text)); return; }
       const d = cmdDraft(k); if (!d.text.trim() && !d.files.length) { S.cmd.err = t("eFill"); break; } d.cid = d.cid || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)); if (k === "HLY" && !d.files.length && /เบิก/.test(d.text)) { cmdSendTyped(d); return; } cmdRun(k, () => B.taskAdd(k, d.cid, d.text, d.files)); return; }
@@ -1046,6 +1087,8 @@ document.addEventListener("keydown", e => { if (e.target.id === "sdp") sdpByPick
 document.addEventListener("change", e => {
   const el = e.target, a = el.dataset && el.dataset.act; if (!a) return;
   if (a === "cmdfile") cmdPickFiles(el);
+  if (a === "payfile") payPickFiles(el);
+  if (a === "payagain") S.cmd.pay.again = el.checked;
   if (a === "fdate") { S.F.date = el.value; S.F.page = 1; render(); }
   if (a === "syspick") { clearTimeout(sdpT); const d = el.value; sdpT = setTimeout(() => { if (S.tab !== "sys") return; if (document.activeElement === el) el.blur(); sysGo(d); }, sdpByPicker ? 0 : 300); sdpByPicker = false; }
   if (a === "sysdate") { if (el.value && el.value >= "2026-01-01" && el.value <= bkkToday()) { S.sys.inDate = el.value; loadSys("sysin", true); } }

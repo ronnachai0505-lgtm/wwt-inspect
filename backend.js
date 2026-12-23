@@ -77,6 +77,7 @@ const Api = {
   async ghStatus() { return await call("gh_status", {}); },
   async ghSave(ghKey, exp) { return await call("gh_save", { ghKey, exp }); },
   async draftAdd(clientId, items, why, text) { return await call("draft_add", { kind: "hly", clientId, items, why, text }); },
+  async payAdd(o) { return await call("draft_add", { kind: "pay", ...o }); },
   async taskItems() { return (await call("task_items", {})).items; },
   async taskList(sec) { return (await call("task_list", { sec })).tasks; },
   async taskAdd(sec, clientId, text, files) { return await call("task_add", { sec, clientId, text, files }); },
